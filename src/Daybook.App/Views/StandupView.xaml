@@ -195,8 +195,9 @@
         </ScrollViewer>
 
         <!-- My standup notes: the 📣 tasks from Today, for when it's your turn -->
-        <Expander Grid.Row="3" DataContext="{Binding Notes}" IsExpanded="True" Margin="0,12,0,0"
-                  Visibility="{Binding HasNotes, Converter={StaticResource BoolToVisibility}}">
+        <Grid Grid.Row="3" DataContext="{Binding Notes}" Margin="0,12,0,0"
+              Visibility="{Binding HasNotes, Converter={StaticResource BoolToVisibility}}">
+        <Expander IsExpanded="True">
             <Expander.Header>
                 <TextBlock Text="My standup notes" FontSize="13" Foreground="{StaticResource TextSecondaryBrush}" />
             </Expander.Header>
@@ -224,6 +225,10 @@
                 </Grid>
             </Border>
         </Expander>
+        <!-- Sits on the header line, right side, same look as Copy in the semester review -->
+        <Button Content="Copy" Command="{Binding CopyCommand}" Style="{StaticResource LinkButton}"
+                HorizontalAlignment="Right" VerticalAlignment="Top" ToolTip="Copy as plain text, for the chat" />
+        </Grid>
 
         <!-- Footer: the one thing you do over and over -->
         <DockPanel Grid.Row="4" Margin="0,16,0,0"

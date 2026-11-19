@@ -1,4 +1,7 @@
+using System.Text;
+using System.Windows;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using Daybook.App.Models;
 
 namespace Daybook.App.ViewModels;
@@ -9,7 +12,7 @@ public enum NoteKind { Done, Doing, Planned }
 public sealed record NoteLine(string Text, NoteKind Kind);
 
 /// <summary>"My standup notes": the shared tasks, as yesterday / today. Refreshed when the Standup tab opens.</summary>
-public partial class StandupNotesViewModel(TaskList list) : ObservableObject
+public partial class StandupNotesViewModel(TaskList list, ToastViewModel toast) : ObservableObject
 {
     [ObservableProperty]
     private IReadOnlyList<NoteLine> _yesterday = [];
@@ -41,5 +44,36 @@ public partial class StandupNotesViewModel(TaskList list) : ObservableObject
         OnPropertyChanged(nameof(HasNotes));
         OnPropertyChanged(nameof(HasYesterday));
         OnPropertyChanged(nameof(HasToday));
+    }
+
+    /// <summary>Plain text with the same marks as the screen (✔ done, ▶ doing), ready to paste in a chat.</summary>
+    [RelayCommand]
+    private void Copy()
+    {
+        var text = new StringBuilder();
+        AppendSection(text, "Yesterday", Yesterday);
+        AppendSection(text, "Today", Today);
+
+        try
+        {
+            Clipboard.SetText(text.ToString().TrimEnd());
+            toast.Show("Copied");
+        }
+        catch (System.Runtime.InteropServices.ExternalException)
+        {
+            toast.Show("Clipboard busy, try again");
+        }
+    }
+
+    private static void AppendSection(StringBuilder text, string label, IReadOnlyList<NoteLine> lines)
+    {
+        if (lines.Count == 0) return;
+        if (text.Length > 0) text.AppendLine();
+        text.AppendLine(label);
+        foreach (var line in lines)
+        {
+            var mark = line.Kind switch { NoteKind.Done => "✔", NoteKind.Doing => "▶", _ => "•" };
+            text.AppendLine($"{mark} {line.Text}");
+        }
     }
 }

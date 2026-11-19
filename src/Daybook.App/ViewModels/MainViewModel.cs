@@ -34,7 +34,7 @@ public partial class MainViewModel : ObservableObject
     {
         _oneOnOneBook = oneOnOne;
         Today = new TodayViewModel(tasks, oneOnOne, Toast);
-        Notes = new StandupNotesViewModel(tasks);
+        Notes = new StandupNotesViewModel(tasks, Toast);
         Standup = new StandupViewModel(team, Notes, Toast, () => CurrentPage = EditTeam!);
         EditTeam = new EditTeamViewModel(team, Toast, ShowStandup);
         Retro = new RetroViewModel(retro, Toast);
