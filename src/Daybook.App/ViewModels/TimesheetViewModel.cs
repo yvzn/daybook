@@ -1,0 +1,268 @@
+using System.Globalization;
+using System.Text;
+using System.Windows;
+using System.Windows.Threading;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Daybook.App.Models;
+
+namespace Daybook.App.ViewModels;
+
+/// <summary>
+/// This week and last week, one row per item and one column per day, in tenths of a day ("Reported"),
+/// ready to copy into the company timesheet. Refreshed when the tab opens.
+/// </summary>
+public partial class TimesheetViewModel(TimeSheet sheet, ToastViewModel toast) : ObservableObject
+{
+    // Rows added by hand ("+ Add item"), per week, until something is typed in them.
+    private readonly Dictionary<DateOnly, HashSet<string>> _added = [];
+
+    [ObservableProperty]
+    private IReadOnlyList<WeekViewModel> _weeks = [];
+
+    internal TimeSheet Sheet => sheet;
+    internal ToastViewModel Toast => toast;
+
+    public void Refresh()
+    {
+        var today = WorkDays.Today;
+        var monday = today.AddDays(-(((int)today.DayOfWeek + 6) % 7));
+        Weeks = [new WeekViewModel(this, monday, "This week"), new WeekViewModel(this, monday.AddDays(-7), "Last week")];
+    }
+
+    internal IReadOnlySet<string> Added(DateOnly monday) => _added.TryGetValue(monday, out var keys) ? keys : [];
+
+    internal void AddItem(DateOnly monday, string item)
+    {
+        item = item.Trim().TrimStart('#');
+        if (item.Length == 0) return;
+        if (!_added.TryGetValue(monday, out var keys)) _added[monday] = keys = [];
+        keys.Add(item);
+        Refresh();
+    }
+
+    /// <summary>
+    /// A tenth typed by hand. The day gets pinned: today's split is frozen with that value in it,
+    /// and stops following tracked time. ↺ Reset goes back to automatic.
+    /// </summary>
+    internal void SetCell(DateOnly day, string key, string text)
+    {
+        if (!TryParseTenths(text, out var tenths))
+        {
+            toast.Show("Use tenths of a day, e.g. 0.3");
+            Later();
+            return;
+        }
+
+        var current = sheet.Reported(day, DateTime.Now);
+        if (current.GetValueOrDefault(key) == tenths) return;
+
+        var state = sheet.Day(day);
+        var pinned = state.Pinned is { } p ? new Dictionary<string, int>(p) : current;
+        pinned[key] = tenths;
+        foreach (var zero in pinned.Where(kv => kv.Value == 0).Select(kv => kv.Key).ToList()) pinned.Remove(zero);
+
+        sheet.SetDay(day, state with { Pinned = pinned });
+        Later();
+    }
+
+    internal void CycleKind(DateOnly day)
+    {
+        var state = sheet.Day(day);
+        var next = state.Kind switch { DayKind.Full => DayKind.Half, DayKind.Half => DayKind.Off, _ => DayKind.Full };
+        sheet.SetDay(day, state with { Kind = next, Intended = false });
+        Refresh();
+    }
+
+    internal void ToggleIntended(DateOnly day)
+    {
+        var state = sheet.Day(day);
+        sheet.SetDay(day, state with { Intended = !state.Intended });
+        Refresh();
+    }
+
+    internal void Reset(DateOnly day)
+    {
+        var undo = sheet.Day(day);
+        sheet.SetDay(day, undo with { Pinned = null, Intended = false });
+        Refresh();
+        toast.Show($"{WorkDays.Short(day)} follows tracked time again", () => { sheet.SetDay(day, undo); Refresh(); });
+    }
+
+    internal void Copy(WeekViewModel week)
+    {
+        var text = new StringBuilder();
+        foreach (var row in week.Rows.Where(r => r.HasTime))
+            text.AppendLine(string.Join('\t', [row.Label, .. row.Cells.Select(c => c.Text)]));
+
+        if (text.Length == 0)
+        {
+            toast.Show("Nothing to copy yet");
+            return;
+        }
+
+        try
+        {
+            Clipboard.SetText(text.ToString().TrimEnd());
+            var notes = new List<string>();
+            if (week.Rows.Any(r => r.IsNoId && r.HasTime)) notes.Add("some time has no item id");
+            var off = week.Days.Where(d => d.IsMismatch).Select(d => d.Header).ToList();
+            if (off.Count > 0) notes.Add($"{string.Join(", ", off)} doesn't add up");
+            toast.Show(notes.Count == 0 ? "Copied" : $"Copied, but {string.Join("; ", notes)}");
+        }
+        catch (System.Runtime.InteropServices.ExternalException)
+        {
+            toast.Show("Clipboard busy, try again");
+        }
+    }
+
+    /// <summary>"0.3", "0,3", ".3" or "3" (3 tenths: a single item never gets more than a day). Empty means 0.</summary>
+    internal static bool TryParseTenths(string text, out int tenths)
+    {
+        tenths = 0;
+        text = text.Trim().Replace(',', '.');
+        if (text.Length == 0) return true;
+        if (!double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var value)) return false;
+        if (value > 1 && value <= 10 && value == Math.Floor(value)) value /= 10;
+        if (value < 0 || value > 1) return false;
+        tenths = (int)Math.Round(value * 10);
+        return true;
+    }
+
+    /// <summary>"0.3" in the user's culture ("0,3" in French), as the homemade sheet will expect when pasting.</summary>
+    internal static string FormatTenths(int tenths) => (tenths / 10.0).ToString("0.0", CultureInfo.CurrentCulture);
+
+    // Rebuilding the grid from inside a cell's binding update would pull it from under the text box.
+    private void Later() => Dispatcher.CurrentDispatcher.BeginInvoke(Refresh, DispatcherPriority.Background);
+}
+
+public sealed partial class WeekViewModel : ObservableObject
+{
+    private readonly TimesheetViewModel _owner;
+
+    public WeekViewModel(TimesheetViewModel owner, DateOnly monday, string name)
+    {
+        _owner = owner;
+        Monday = monday;
+        var sheet = owner.Sheet;
+        var now = DateTime.Now;
+        var dates = Enumerable.Range(0, 5).Select(i => monday.AddDays(i)).ToArray();
+        var tracked = dates.Select(d => sheet.Tracked(d, now)).ToArray();
+        var reported = dates.Select(d => sheet.Reported(d, now)).ToArray();
+
+        Title = $"{name} · {monday.ToString("d MMM", CultureInfo.InvariantCulture)} – {dates[^1].ToString("d MMM", CultureInfo.InvariantCulture)}";
+        Days = [.. dates.Select((d, i) => new DayColumnViewModel(owner, d, sheet.Day(d), tracked[i], reported[i]))];
+
+        // Most time first; "Meeting / non work" always there, near the end; "No item id" last, to be fixed.
+        var keys = tracked.SelectMany(t => t.Keys).Concat(reported.SelectMany(r => r.Keys)).Concat(owner.Added(monday))
+            .Append(TimeSheet.MeetingItem).Distinct()
+            .OrderBy(k => k == TimeSheet.NoItem ? 2 : k == TimeSheet.MeetingItem ? 1 : 0)
+            .ThenByDescending(k => tracked.Sum(t => t.GetValueOrDefault(k).Ticks))
+            .ThenBy(k => k, StringComparer.OrdinalIgnoreCase);
+
+        Rows = [.. keys.Select(key => new ItemRowViewModel(
+            key,
+            key == TimeSheet.NoItem ? string.Join("\n", sheet.TitlesFor(key, dates[0], dates[^1], now)) : null,
+            [.. dates.Select((d, i) => new CellViewModel(owner, d, key,
+                reported[i].GetValueOrDefault(key), tracked[i].GetValueOrDefault(key), d > WorkDays.Today))]))];
+    }
+
+    public DateOnly Monday { get; }
+    public string Title { get; }
+    public IReadOnlyList<DayColumnViewModel> Days { get; }
+    public IReadOnlyList<ItemRowViewModel> Rows { get; }
+
+    [RelayCommand]
+    private void Copy() => _owner.Copy(this);
+
+    /// <summary>A row for an item with no tracked time this week (forgot the clock): type its tenths in.</summary>
+    [RelayCommand]
+    private void AddItem(string item) => _owner.AddItem(Monday, item);
+}
+
+public sealed partial class DayColumnViewModel : ObservableObject
+{
+    private readonly TimesheetViewModel _owner;
+
+    public DayColumnViewModel(TimesheetViewModel owner, DateOnly date, DayState state, Dictionary<string, TimeSpan> tracked, Dictionary<string, int> reported)
+    {
+        _owner = owner;
+        Date = date;
+        var today = WorkDays.Today;
+        var total = reported.Values.Sum();
+        var target = TimeSheet.TargetTenths(state.Kind);
+        var trackedTotal = tracked.Values.Aggregate(TimeSpan.Zero, (a, b) => a + b);
+
+        Header = WorkDays.Short(date);
+        IsToday = date == today;
+        IsFuture = date > today;
+        KindLabel = state.Kind switch { DayKind.Full => "Full day", DayKind.Half => "Half day", _ => "Off" };
+        IsPinned = state.Pinned is not null;
+        IsIntended = state.Intended;
+        // Nothing at all that day: a calm dash, not a warning (a day off, or before tracking started).
+        IsEmpty = total == 0 && trackedTotal == TimeSpan.Zero && !IsPinned;
+        TotalText = IsFuture ? "" : IsEmpty ? "—" : TimesheetViewModel.FormatTenths(total);
+        TrackedText = trackedTotal > TimeSpan.Zero ? TimeSheet.Format(trackedTotal) : "";
+
+        // Today still fills up as you go, unless you already typed numbers in.
+        var settled = !IsEmpty && (date < today || (IsToday && IsPinned));
+        IsMismatch = total != target && settled && !state.Intended;
+        CanAcknowledge = total != target && settled;
+        MismatchToolTip = $"Expected {TimesheetViewModel.FormatTenths(target)} for a {KindLabel.ToLowerInvariant()}. " +
+                          "Fix a cell, change the day type, or click OK if it's right as it is";
+    }
+
+    public DateOnly Date { get; }
+    public string Header { get; }
+    public bool IsToday { get; }
+    public bool IsFuture { get; }
+    public string KindLabel { get; }
+    public bool IsPinned { get; }
+    public bool IsEmpty { get; }
+    public bool IsIntended { get; }
+    public string TotalText { get; }
+    public string TrackedText { get; }
+    public bool IsMismatch { get; }
+    public bool CanAcknowledge { get; }
+    public string MismatchToolTip { get; }
+
+    [RelayCommand]
+    private void CycleKind() => _owner.CycleKind(Date);
+
+    [RelayCommand]
+    private void ToggleIntended() => _owner.ToggleIntended(Date);
+
+    [RelayCommand]
+    private void Reset() => _owner.Reset(Date);
+}
+
+public sealed class ItemRowViewModel(string key, string? titles, IReadOnlyList<CellViewModel> cells)
+{
+    public string Key => key;
+    public bool IsNoId => key == TimeSheet.NoItem;
+    public bool IsMeeting => key == TimeSheet.MeetingItem;
+    public string Label => IsNoId ? "No item id" : key;
+    public string ToolTip => IsNoId ? $"Add #ID to these tasks' titles:\n{titles}" : key;
+    public IReadOnlyList<CellViewModel> Cells => cells;
+    public bool HasTime => cells.Any(c => c.Tenths > 0);
+    public string WeekText => HasTime ? TimesheetViewModel.FormatTenths(cells.Sum(c => c.Tenths)) : "";
+}
+
+/// <summary>One item on one day. Text is the reported tenths; typing in it pins the day.</summary>
+public sealed class CellViewModel(TimesheetViewModel owner, DateOnly day, string key, int tenths, TimeSpan tracked, bool isFuture)
+{
+    public int Tenths => tenths;
+
+    public string Text
+    {
+        get => tenths > 0 ? TimesheetViewModel.FormatTenths(tenths) : "";
+        set => owner.SetCell(day, key, value);
+    }
+
+    /// <summary>Tracked, but too little to earn a tenth.</summary>
+    public string Hint => tenths == 0 && tracked > TimeSpan.Zero ? "<0.1" : "";
+
+    public string? ToolTip => tracked > TimeSpan.Zero ? $"Tracked {TimeSheet.Format(tracked)}" : null;
+
+    public bool IsEditable => !isFuture;
+}

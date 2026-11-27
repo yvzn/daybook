@@ -4,12 +4,13 @@
 
 A small Windows desktop companion for the work day: one place to see what's on your plate today.
 
-Four tabs:
+Five tabs:
 
 - **Today**: your tasks for the day (doing, planned, done), with a short morning check-up.
 - **Standup**: who has spoken, who is next, how long each person talked, and your own standup notes.
 - **Retro**: subjects to bring up at the next retro, noted as they happen.
 - **1:1**: progress on your objectives, plus issues and asks, for your next 1:1; progress is kept for the semester review.
+- **Timesheet**: time spent per item this week and last week, in tenths of a day, ready to paste in the company timesheet.
 
 ## Features
 
@@ -22,6 +23,29 @@ Four tabs:
 - **Morning check-up**: on a new day a banner offers a 1-minute review in three steps: clear yesterday's done
   tasks, decide what happened to tasks in progress, keep or drop planned ones. Defaults are right if you just press
   **Continue**. **Later** leaves everything as it is.
+
+**Time tracking**
+- Put the item id in the task title: `fix login #ABC-123`. Rename the task to change it.
+- **▶ Start** puts the clock on that task. One clock at a time: starting another task moves it. Other tasks stay in
+  **Doing**; click **○ Track** on one of them to move the clock there, or click **● 1h05** to pause.
+- The clock is always visible at the right of the tabs. Click it to switch to a task in Doing, to
+  **Meeting / non work**, or to stop.
+- The clock stops when its task leaves Doing (Stop, Done, deleted) and when Daybook closes.
+- PC asleep for more than 5 min: that time is not counted (a toast says how long you were away).
+- Started without an id? Add `#ID` to the title later: the time already tracked on that task goes to the item.
+
+**Timesheet**
+- One row per item, one column per day (Mon–Fri), this week and last week. **Tracked** is the time on the clock,
+  **Reported** is what goes in the timesheet: tracked time split proportionally so that each day adds up to exactly
+  **1.0** (1h, 30 min, 30 min, 3h → 0.2, 0.1, 0.1, 0.6). Rounding uses the largest remainder, so the day never ends
+  up at 0.9 or 1.1. An item with too little time to earn a tenth shows a faded **<0.1**.
+- Click a day's type to switch between **Full day** (1.0), **Half day** (0.5) and **Off** (0).
+- Click a number to change it. The day then keeps your numbers instead of following tracked time; **↺ Reset**
+  goes back. A day that doesn't add up turns amber: fix it, or click **OK as is** to say it's on purpose.
+- **+ Add item** adds a row for an item you forgot to track, to type its tenths in.
+- **Copy** puts the week on the clipboard: one row per item, one column per day, tab-separated, numbers in your
+  Windows format (`0,3` in French). **No item id** stands out until those tasks get an `#ID`.
+- Data older than 5 weeks is removed automatically.
 
 **Standup**
 - Click a name to give them the floor; the previous speaker is marked done automatically.
@@ -98,6 +122,7 @@ Everything is saved automatically under `%AppData%\Daybook\`:
 
 - `team.json`: team, meeting length and "off until" dates.
 - `tasks.json`: your tasks, and the date of the last morning check-up.
+- `time.json`: tracked time, and the day types and numbers typed in the timesheet.
 
 Delete a file to start that part over.
 The standup itself (who has spoken, timings, "away today") lives in memory only and starts fresh on each launch.

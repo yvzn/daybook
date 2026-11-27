@@ -37,7 +37,60 @@
             </Setter>
         </Style>
 
-        <!-- One task: [checkbox] title [→ 1:1] [start/stop] [standup pill] [delete]. Pill before delete so it lines up across sections -->
+        <!-- Timesheet item id: "#ABC-123" pill. Clicking it edits the title with the id in it, selected.
+             Without an id: "+ #ID", always shown in Doing (that's when time counts), on hover elsewhere, never on done tasks -->
+        <Style x:Key="IdPill" TargetType="Button">
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Margin" Value="8,0,0,0" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="ToolTip" Value="Timesheet item id. Click to edit" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Pill" CornerRadius="9" Padding="7,1" BorderThickness="1"
+                                Background="{StaticResource AccentSoftBrush}" BorderBrush="{StaticResource AccentSoftBrush}">
+                            <TextBlock x:Name="Label" Text="{Binding ItemIdText, StringFormat='#{0}'}"
+                                       Foreground="{TemplateBinding Foreground}" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <DataTrigger Binding="{Binding ItemIdText}" Value="">
+                                <Setter TargetName="Pill" Property="Background" Value="Transparent" />
+                                <Setter TargetName="Pill" Property="BorderBrush" Value="{StaticResource BorderSubtleBrush}" />
+                                <Setter TargetName="Label" Property="Text" Value="+ #ID" />
+                                <Setter TargetName="Label" Property="Foreground" Value="{StaticResource TextTertiaryBrush}" />
+                            </DataTrigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Pill" Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <MultiDataTrigger>
+                    <MultiDataTrigger.Conditions>
+                        <Condition Binding="{Binding ItemIdText}" Value="" />
+                        <Condition Binding="{Binding IsPlanned}" Value="True" />
+                    </MultiDataTrigger.Conditions>
+                    <Setter Property="Opacity" Value="0" />
+                </MultiDataTrigger>
+                <MultiDataTrigger>
+                    <MultiDataTrigger.Conditions>
+                        <Condition Binding="{Binding ItemIdText}" Value="" />
+                        <Condition Binding="{Binding IsDone}" Value="True" />
+                    </MultiDataTrigger.Conditions>
+                    <Setter Property="Visibility" Value="Collapsed" />
+                </MultiDataTrigger>
+                <DataTrigger Binding="{Binding IsDone}" Value="True">
+                    <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- One task: [checkbox] title [#id] [→ 1:1] [clock] [start/stop] [standup pill] [delete]. Pill before delete so it lines up across sections -->
         <DataTemplate x:Key="TaskRow">
             <Border x:Name="Row" Background="Transparent" CornerRadius="6" Padding="4,1">
                 <Grid>
@@ -48,34 +101,65 @@
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
 
                     <CheckBox IsChecked="{Binding IsDone}" VerticalAlignment="Center" Margin="2,0,8,0"
                               Focusable="False" Cursor="Hand" ToolTip="Done" />
 
-                    <TextBox Grid.Column="1" Text="{Binding Title, UpdateSourceTrigger=Explicit}"
-                             KeyDown="Title_KeyDown" LostKeyboardFocus="Title_LostKeyboardFocus">
-                        <TextBox.Style>
-                            <Style TargetType="TextBox" BasedOn="{StaticResource InlineEdit}">
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding IsDone}" Value="True">
-                                        <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
-                                        <Setter Property="TextDecorations" Value="Strikethrough" />
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </TextBox.Style>
-                    </TextBox>
+                    <!-- Id pill at the right of the title, so ids line up down the list -->
+                    <DockPanel Grid.Column="1">
+                        <Button x:Name="IdPill" DockPanel.Dock="Right" Style="{StaticResource IdPill}" Click="IdPill_Click" />
+                        <!-- Shows the title without its id; while editing, the whole title, "#id" included -->
+                        <TextBox x:Name="TitleBox" Text="{Binding TitleText, UpdateSourceTrigger=Explicit}"
+                                 GotKeyboardFocus="Title_GotKeyboardFocus"
+                                 KeyDown="Title_KeyDown" LostKeyboardFocus="Title_LostKeyboardFocus">
+                            <TextBox.Style>
+                                <Style TargetType="TextBox" BasedOn="{StaticResource InlineEdit}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsDone}" Value="True">
+                                            <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+                                            <Setter Property="TextDecorations" Value="Strikethrough" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBox.Style>
+                        </TextBox>
+                    </DockPanel>
 
                     <!-- Hover only, like delete: worth telling the manager -->
                     <Button x:Name="SendButton" Grid.Column="2" Content="→ 1:1" ToolTip="Note it for the next 1:1"
                             Opacity="0" Style="{StaticResource LinkButton}" FontSize="13" Margin="8,0,0,0"
                             Click="SendToOneOnOne_Click" />
 
-                    <ToggleButton Grid.Column="4" IsChecked="{Binding IsShared}" Style="{StaticResource ShareToggle}"
+                    <ToggleButton Grid.Column="5" IsChecked="{Binding IsShared}" Style="{StaticResource ShareToggle}"
                                   Margin="16,0,4,0" />
 
-                    <Button Grid.Column="3" Style="{StaticResource LinkButton}" MinWidth="72"
+                    <!-- Clock, Doing only. On the clock: today's time, click pauses. Otherwise: move the clock here -->
+                    <Button Grid.Column="3" Style="{StaticResource LinkButton}" Margin="8,0,0,0" MinWidth="78"
+                            Visibility="{Binding IsClocked, Converter={StaticResource BoolToVisibility}}"
+                            ToolTip="On the clock today. Click to pause (the task stays in Doing)"
+                            Command="{Binding DataContext.PauseCommand, RelativeSource={RelativeSource AncestorType=UserControl}}">
+                        <StackPanel Orientation="Horizontal">
+                            <Ellipse Width="8" Height="8" Fill="{StaticResource GoodBrush}" Margin="0,1,6,0" VerticalAlignment="Center" />
+                            <TextBlock Text="{Binding DataContext.Clock.ElapsedText, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                       Foreground="{StaticResource TextPrimaryBrush}" />
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="TrackButton" Grid.Column="3" Style="{StaticResource LinkButton}" Margin="8,0,0,0" MinWidth="78"
+                            Foreground="{StaticResource TextSecondaryBrush}" Opacity="0.6"
+                            ToolTip="Put the clock on this task"
+                            Command="{Binding DataContext.TrackCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                            CommandParameter="{Binding}"
+                            Visibility="{Binding CanTrack, Converter={StaticResource BoolToVisibility}}">
+                        <StackPanel Orientation="Horizontal">
+                            <Ellipse Width="8" Height="8" Stroke="{StaticResource TextTertiaryBrush}" StrokeThickness="1.5"
+                                     Margin="0,1,6,0" VerticalAlignment="Center" />
+                            <TextBlock Text="Track" />
+                        </StackPanel>
+                    </Button>
+
+                    <Button Grid.Column="4" Style="{StaticResource LinkButton}" MinWidth="72"
                             Visibility="{Binding IsPlanned, Converter={StaticResource BoolToVisibility}}"
                             Command="{Binding DataContext.StartCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                             CommandParameter="{Binding}">
@@ -84,7 +168,7 @@
                             <TextBlock Text="Start" />
                         </StackPanel>
                     </Button>
-                    <Button Grid.Column="3" Style="{StaticResource LinkButton}" MinWidth="72"
+                    <Button Grid.Column="4" Style="{StaticResource LinkButton}" MinWidth="72"
                             Foreground="{StaticResource TextSecondaryBrush}"
                             Visibility="{Binding IsDoing, Converter={StaticResource BoolToVisibility}}"
                             Command="{Binding DataContext.StopCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
@@ -95,7 +179,7 @@
                         </StackPanel>
                     </Button>
 
-                    <Button x:Name="DeleteButton" Grid.Column="5" ToolTip="Delete" Opacity="0"
+                    <Button x:Name="DeleteButton" Grid.Column="6" ToolTip="Delete" Opacity="0"
                             Style="{StaticResource LinkButton}" Foreground="{StaticResource TextSecondaryBrush}"
                             Command="{Binding DataContext.DeleteCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                             CommandParameter="{Binding}">
@@ -108,6 +192,12 @@
                     <Setter TargetName="Row" Property="Background" Value="{StaticResource SurfaceTertiaryBrush}" />
                     <Setter TargetName="DeleteButton" Property="Opacity" Value="1" />
                     <Setter TargetName="SendButton" Property="Opacity" Value="1" />
+                    <Setter TargetName="IdPill" Property="Opacity" Value="1" />
+                    <Setter TargetName="TrackButton" Property="Opacity" Value="1" />
+                </Trigger>
+                <!-- Editing the title: the id is in the text, the pill would say it twice -->
+                <Trigger SourceName="TitleBox" Property="IsKeyboardFocused" Value="True">
+                    <Setter TargetName="IdPill" Property="Visibility" Value="Collapsed" />
                 </Trigger>
             </DataTemplate.Triggers>
         </DataTemplate>
@@ -158,7 +248,7 @@
                             <KeyBinding Key="Enter" Command="{Binding AddCommand}" />
                         </TextBox.InputBindings>
                     </TextBox>
-                    <TextBlock Text="Add a task…" FontSize="16" Margin="11,0,0,0" VerticalAlignment="Center"
+                    <TextBlock Text="Add a task…   e.g. fix login #ABC-123" FontSize="16" Margin="11,0,0,0" VerticalAlignment="Center"
                                Foreground="{StaticResource TextTertiaryBrush}" IsHitTestVisible="False">
                         <TextBlock.Style>
                             <Style TargetType="TextBlock">

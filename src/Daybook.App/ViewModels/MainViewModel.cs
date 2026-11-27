@@ -5,7 +5,7 @@ using Daybook.App.Models;
 namespace Daybook.App.ViewModels;
 
 /// <summary>
-/// Navigation: Today | Standup | Retro | 1:1 tabs. Edit team is a page under Standup; Semester review and
+/// Navigation: Today | Standup | Retro | 1:1 | Timesheet tabs, and the clock in the tab bar. Edit team is a page under Standup; Semester review and
 /// Objectives are pages under 1:1.
 /// </summary>
 public partial class MainViewModel : ObservableObject
@@ -13,7 +13,9 @@ public partial class MainViewModel : ObservableObject
     private readonly OneOnOneBook _oneOnOneBook;
 
     public ToastViewModel Toast { get; } = new();
+    public ClockViewModel Clock { get; }
     public TodayViewModel Today { get; }
+    public TimesheetViewModel Timesheet { get; }
     public StandupNotesViewModel Notes { get; }
     public StandupViewModel Standup { get; }
     public EditTeamViewModel EditTeam { get; }
@@ -22,18 +24,21 @@ public partial class MainViewModel : ObservableObject
     public EditObjectivesViewModel EditObjectives { get; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsTodayTab), nameof(IsStandupTab), nameof(IsRetroTab), nameof(IsOneOnOneTab))]
+    [NotifyPropertyChangedFor(nameof(IsTodayTab), nameof(IsStandupTab), nameof(IsRetroTab), nameof(IsOneOnOneTab), nameof(IsTimesheetTab))]
     private ObservableObject _currentPage;
 
     public bool IsTodayTab => CurrentPage == Today;
     public bool IsStandupTab => CurrentPage == Standup || CurrentPage == EditTeam;
     public bool IsRetroTab => CurrentPage == Retro;
+    public bool IsTimesheetTab => CurrentPage == Timesheet;
     public bool IsOneOnOneTab => CurrentPage == OneOnOne || CurrentPage == EditObjectives || CurrentPage is SharedEarlierViewModel;
 
-    public MainViewModel(Team team, TaskList tasks, RetroList retro, OneOnOneBook oneOnOne)
+    public MainViewModel(Team team, TaskList tasks, RetroList retro, OneOnOneBook oneOnOne, TimeSheet time)
     {
         _oneOnOneBook = oneOnOne;
-        Today = new TodayViewModel(tasks, oneOnOne, Toast);
+        Clock = new ClockViewModel(time, tasks, Toast);
+        Today = new TodayViewModel(tasks, oneOnOne, Clock, Toast);
+        Timesheet = new TimesheetViewModel(time, Toast);
         Notes = new StandupNotesViewModel(tasks, Toast);
         Standup = new StandupViewModel(team, Notes, Toast, () => CurrentPage = EditTeam!);
         EditTeam = new EditTeamViewModel(team, Toast, ShowStandup);
@@ -79,6 +84,13 @@ public partial class MainViewModel : ObservableObject
 
     [RelayCommand]
     private void ShowToday() => CurrentPage = Today;
+
+    [RelayCommand]
+    private void ShowTimesheet()
+    {
+        Timesheet.Refresh();
+        CurrentPage = Timesheet;
+    }
 
     [RelayCommand]
     private void ShowStandup()

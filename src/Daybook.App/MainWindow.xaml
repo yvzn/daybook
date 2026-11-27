@@ -15,6 +15,7 @@
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
 
                 <StackPanel Orientation="Horizontal">
@@ -26,6 +27,8 @@
                             Command="{Binding ShowRetroCommand}" Tag="{Binding IsRetroTab}" />
                     <Button Content="1:1" Style="{StaticResource TabButton}"
                             Command="{Binding ShowOneOnOneCommand}" Tag="{Binding IsOneOnOneTab}" />
+                    <Button Content="Timesheet" Style="{StaticResource TabButton}"
+                            Command="{Binding ShowTimesheetCommand}" Tag="{Binding IsTimesheetTab}" />
                 </StackPanel>
 
                 <!-- Toast: "Bob removed · Undo". Never over the page: no content of any page is hidden by it.
@@ -73,6 +76,27 @@
                                    TextTrimming="CharacterEllipsis" ToolTip="{Binding Message}" />
                     </DockPanel>
                 </Border>
+
+                <!-- Clock: what the time goes to right now, always in sight. Click to switch or stop -->
+                <Button Grid.Column="2" DataContext="{Binding Clock}" Style="{StaticResource LinkButton}"
+                        Margin="12,0,0,3" Padding="8,4" Focusable="False" Click="Clock_Click" ToolTip="{Binding ToolTip}">
+                    <Grid>
+                        <StackPanel Orientation="Horizontal"
+                                    Visibility="{Binding IsRunning, Converter={StaticResource BoolToVisibility}}">
+                            <Ellipse Width="8" Height="8" Fill="{StaticResource GoodBrush}" Margin="0,1,7,0" VerticalAlignment="Center" />
+                            <TextBlock Text="{Binding Label}" FontSize="14" FontWeight="SemiBold" MaxWidth="180"
+                                       TextTrimming="CharacterEllipsis" Foreground="{StaticResource TextPrimaryBrush}" />
+                            <TextBlock Text="{Binding ElapsedText, StringFormat=' · {0}'}" FontSize="14"
+                                       Foreground="{StaticResource TextSecondaryBrush}" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal"
+                                    Visibility="{Binding IsRunning, Converter={StaticResource BoolToVisibility}, ConverterParameter=Invert}">
+                            <Ellipse Width="8" Height="8" Stroke="{StaticResource TextTertiaryBrush}" StrokeThickness="1.5"
+                                     Margin="0,1,7,0" VerticalAlignment="Center" />
+                            <TextBlock Text="Not tracking" FontSize="14" Foreground="{StaticResource TextSecondaryBrush}" />
+                        </StackPanel>
+                    </Grid>
+                </Button>
             </Grid>
         </Border>
 

@@ -18,9 +18,10 @@ public partial class TodayViewModel : ObservableObject
     private readonly ToastViewModel _toast;
     private readonly OneOnOneBook _oneOnOne;
 
-    public TodayViewModel(TaskList list, OneOnOneBook oneOnOne, ToastViewModel toast)
+    public TodayViewModel(TaskList list, OneOnOneBook oneOnOne, ClockViewModel clock, ToastViewModel toast)
     {
         List = list;
+        Clock = clock;
         _oneOnOne = oneOnOne;
         _toast = toast;
         List.Items.CollectionChanged += OnItemsChanged;
@@ -47,6 +48,8 @@ public partial class TodayViewModel : ObservableObject
     }
 
     public TaskList List { get; }
+
+    public ClockViewModel Clock { get; }
 
     public ObservableCollection<DayTask> Doing { get; } = [];
     public ObservableCollection<DayTask> Planned { get; } = [];
@@ -88,8 +91,21 @@ public partial class TodayViewModel : ObservableObject
         NewTitle = "";
     }
 
+    /// <summary>Starting a task puts the clock on it.</summary>
     [RelayCommand]
-    private void Start(DayTask task) => task.Status = DayTaskStatus.Doing;
+    private void Start(DayTask task)
+    {
+        task.Status = DayTaskStatus.Doing;
+        Clock.Track(task);
+    }
+
+    /// <summary>Moves the clock to a task already in Doing.</summary>
+    [RelayCommand]
+    private void Track(DayTask task) => Clock.Track(task);
+
+    /// <summary>Pauses the clock; the task stays in Doing.</summary>
+    [RelayCommand]
+    private void Pause() => Clock.Stop();
 
     [RelayCommand]
     private void Stop(DayTask task) => task.Status = DayTaskStatus.Planned;

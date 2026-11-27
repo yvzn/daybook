@@ -15,32 +15,59 @@ public partial class TodayView : UserControl
         Loaded += (_, _) => AddBox.Focus();
     }
 
-    // Inline rename: Enter commits, Esc cancels, clicking away commits.
+    // Inline rename. The row shows the title without its id (the pill shows it); editing shows the whole title,
+    // "#id" included, so the id is edited like the rest of the text. Enter commits, Esc cancels, clicking away commits.
+    private void Title_GotKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e)
+    {
+        var box = (TextBox)sender;
+        var caret = box.CaretIndex;
+        box.Text = ((DayTask)box.DataContext).Title;
+        box.CaretIndex = Math.Min(caret, box.Text.Length);
+    }
+
     private void Title_KeyDown(object sender, KeyEventArgs e)
     {
         var box = (TextBox)sender;
-        if (e.Key == Key.Escape) box.GetBindingExpression(TextBox.TextProperty)!.UpdateTarget();
+        if (e.Key == Key.Escape) box.Tag = Cancelled;
         else if (e.Key != Key.Enter) return;
 
         AddBox.Focus();
         e.Handled = true;
     }
 
+    private const string Cancelled = "cancelled";
+
     private void Title_LostKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e)
     {
         var box = (TextBox)sender;
-        var binding = box.GetBindingExpression(TextBox.TextProperty)!;
+        var task = (DayTask)box.DataContext;
         var title = box.Text.Trim();
+        if (title.EndsWith('#')) title = title[..^1].TrimEnd(); // "+ #ID" clicked, no id typed
 
-        // Empty title: quietly keep the old one (delete is the ✕).
-        if (title.Length == 0)
+        // Esc, or empty: quietly keep the old title (delete is the ✕).
+        if (box.Tag is Cancelled || title.Length == 0) box.Tag = null;
+        else task.Title = title;
+
+        box.GetBindingExpression(TextBox.TextProperty)!.UpdateTarget(); // back to the title without its id
+    }
+
+    // Id pill: edit the title with the id selected, or with " #" added and the caret after it.
+    private void IdPill_Click(object sender, RoutedEventArgs e)
+    {
+        var pill = (Button)sender;
+        var task = (DayTask)pill.DataContext;
+        var box = ((DockPanel)pill.Parent).Children.OfType<TextBox>().Single();
+
+        box.Focus(); // shows the whole title
+        if (task.ItemId is { } id && box.Text.IndexOf("#" + id, StringComparison.Ordinal) is var at and >= 0)
         {
-            binding.UpdateTarget();
-            return;
+            box.Select(at + 1, id.Length);
         }
-
-        box.Text = title;
-        binding.UpdateSource();
+        else
+        {
+            box.Text = box.Text.TrimEnd() + " #";
+            box.CaretIndex = box.Text.Length;
+        }
     }
 
     // "→ 1:1": a short menu of this semester's objectives, "Outside objectives", then "Issues & asks". Built on click, so it is current.

@@ -83,6 +83,9 @@
         <DataTemplate DataType="{x:Type vm:EditObjectivesViewModel}">
             <views:EditObjectivesView />
         </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:TimesheetViewModel}">
+            <views:TimesheetView />
+        </DataTemplate>
 
         <Style x:Key="PageTitle" TargetType="TextBlock">
             <Setter Property="FontSize" Value="24" />

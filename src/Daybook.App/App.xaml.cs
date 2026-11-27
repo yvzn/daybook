@@ -10,14 +10,14 @@ public partial class App : Application
     private readonly TaskStore _taskStore = new();
     private readonly RetroStore _retroStore = new();
     private readonly OneOnOneStore _oneOnOneStore = new();
+    private readonly TimeStore _timeStore = new();
+    private MainViewModel? _main;
 
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
-        new MainWindow
-        {
-            DataContext = new MainViewModel(_teamStore.Load(), _taskStore.Load(), _retroStore.Load(), _oneOnOneStore.Load()),
-        }.Show();
+        _main = new MainViewModel(_teamStore.Load(), _taskStore.Load(), _retroStore.Load(), _oneOnOneStore.Load(), _timeStore.Load());
+        new MainWindow { DataContext = _main }.Show();
     }
 
     protected override void OnExit(ExitEventArgs e)
@@ -26,6 +26,8 @@ public partial class App : Application
         _taskStore.Flush();
         _retroStore.Flush();
         _oneOnOneStore.Flush();
+        _main?.Clock.Stop(); // a closed app tracks nothing
+        _timeStore.Flush();
         base.OnExit(e);
     }
 }
