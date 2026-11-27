@@ -36,8 +36,10 @@ public sealed class TimeStore
             {
                 sheet.Restore(
                     (data.Entries ?? []).Select(e => new TimeEntry(e.Item, e.Title, e.Start, e.End)),
-                    (data.Days ?? []).Select(d => (d.Day, new DayState(d.Kind, d.Intended, d.Pinned))),
+                    (data.Days ?? []).Select(d => (d.Day, new DayState(d.Kind, d.Intended, d.Pinned, d.SettledUntil))),
                     data.Running is { } r ? new RunningClock(r.Item, r.Title, r.Since, r.LastSeen) : null,
+                    data.WorkHours?.Select(ParseBlock).OfType<WorkBlock>().ToList(),
+                    data.Resume is { } resume ? new ResumeInfo(resume.Item, resume.Title) : null,
                     DateTime.Now);
             }
         }
@@ -70,17 +72,28 @@ public sealed class TimeStore
         var running = _sheet.Running is { } r ? new RunningData(r.Item, r.Title, r.Since, r.LastSeen) : null;
         var data = new TimeData(
             _sheet.Entries.Select(e => new EntryData(e.Item, e.Title, e.Start, e.End)).ToList(),
-            _sheet.Days.OrderBy(d => d.Key).Select(d => new DayData(d.Key, d.Value.Kind, d.Value.Intended, d.Value.Pinned)).ToList(),
-            running);
+            _sheet.Days.OrderBy(d => d.Key).Select(d => new DayData(d.Key, d.Value.Kind, d.Value.Intended, d.Value.Pinned, d.Value.SettledUntil)).ToList(),
+            running,
+            _sheet.WorkHours.Select(b => $"{b.Start:HH\\:mm}-{b.End:HH\\:mm}").ToList(),
+            _sheet.Resume is { } resume ? new ResumeData(resume.Item, resume.Title) : null);
         Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
         File.WriteAllText(FilePath, JsonSerializer.Serialize(data, JsonOptions));
     }
 
-    private sealed record TimeData(List<EntryData>? Entries, List<DayData>? Days, RunningData? Running);
+    // "09:00-12:00"
+    private static WorkBlock? ParseBlock(string text) =>
+        text.Split('-') is [var a, var b] && TimeOnly.TryParse(a, out var start) && TimeOnly.TryParse(b, out var end) && start < end
+            ? new WorkBlock(start, end)
+            : null;
+
+    private sealed record TimeData(List<EntryData>? Entries, List<DayData>? Days, RunningData? Running,
+        List<string>? WorkHours = null, ResumeData? Resume = null);
+
+    private sealed record ResumeData(string? Item, string Title);
 
     private sealed record EntryData(string? Item, string Title, DateTime Start, DateTime End);
 
-    private sealed record DayData(DateOnly Day, DayKind Kind, bool Intended, Dictionary<string, int>? Pinned);
+    private sealed record DayData(DateOnly Day, DayKind Kind, bool Intended, Dictionary<string, int>? Pinned, DateTime? SettledUntil = null);
 
     private sealed record RunningData(string? Item, string Title, DateTime Since, DateTime LastSeen);
 }

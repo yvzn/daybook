@@ -4,20 +4,32 @@ using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Daybook.App.Models;
+using Microsoft.Win32;
 
 namespace Daybook.App.ViewModels;
 
 /// <summary>
 /// The one clock: runs on a single task (or on "Meeting / non work") at a time, shown in the tab bar.
 /// Doing can still hold several tasks; the clock is on one of them. It stops when that task leaves Doing.
+/// It follows work hours by itself: pauses when a block ends, picks the same task up when the next one starts
+/// (also the next morning, or when the app starts). Locking the screen pauses it too.
 /// </summary>
 public partial class ClockViewModel : ObservableObject
 {
+    /// <summary>Back within this: a coffee, it counts as worked. Longer: not counted, with a one-click "Count as meeting".</summary>
+    private static readonly TimeSpan ShortBreak = TimeSpan.FromMinutes(5);
+
     private readonly TimeSheet _sheet;
     private readonly TaskList _tasks;
     private readonly ToastViewModel _toast;
+    private readonly Dispatcher _dispatcher = Dispatcher.CurrentDispatcher;
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(30) };
     private DayTask? _task;
+    private DateTime? _lastTick;
+    private Locked? _locked;
+
+    /// <summary>Screen locked at <see cref="At"/>; <see cref="Was"/> is what the clock was on (null: it wasn't running).</summary>
+    private sealed record Locked(DateTime At, ResumeInfo? Was, DayTask? Task);
 
     public ClockViewModel(TimeSheet sheet, TaskList tasks, ToastViewModel toast)
     {
@@ -27,8 +39,13 @@ public partial class ClockViewModel : ObservableObject
         _timer.Tick += (_, _) => Tick();
         tasks.Items.CollectionChanged += OnItemsChanged;
         foreach (var task in tasks.Items) task.PropertyChanged += OnTaskChanged;
-        Update();
+        SystemEvents.SessionSwitch += OnSessionSwitch;
+        _timer.Start();
+        Tick(); // app started during work hours: pick up where it left off
     }
+
+    /// <summary>The user came back (screen unlocked): untracked time may need a look.</summary>
+    public event EventHandler? Returned;
 
     public bool IsRunning => _sheet.Running is not null;
 
@@ -52,6 +69,7 @@ public partial class ClockViewModel : ObservableObject
 
         SetTask(task);
         _sheet.Start(task.ItemId, task.Title, DateTime.Now);
+        _sheet.Resume = null;
         if (task.ItemId is null) _toast.Show("Tracking. Add #ID to the title for the timesheet");
         Update();
     }
@@ -61,15 +79,55 @@ public partial class ClockViewModel : ObservableObject
     {
         SetTask(null);
         _sheet.Start(TimeSheet.MeetingItem, TimeSheet.MeetingItem, DateTime.Now);
+        _sheet.Resume = null;
         Update();
     }
 
+    /// <summary>Stopped by hand: stays stopped, work hours won't restart it.</summary>
     [RelayCommand]
     public void Stop()
     {
         SetTask(null);
         _sheet.Stop(DateTime.Now);
+        _sheet.Resume = null;
         Update();
+    }
+
+    /// <summary>App closing: stop, but pick the same task up next time work hours start.</summary>
+    public void Shutdown()
+    {
+        if (_sheet.Running is { } running) Pause(DateTime.Now, new ResumeInfo(running.Item, running.Title));
+    }
+
+    private void Pause(DateTime at, ResumeInfo resume)
+    {
+        SetTask(null);
+        _sheet.Stop(at);
+        _sheet.Resume = resume;
+        Update();
+    }
+
+    /// <summary>Back on what the clock was on before it paused by itself, if that task is still in Doing.</summary>
+    private bool TryResume(ResumeInfo resume, DayTask? task = null)
+    {
+        if (resume.Item == TimeSheet.MeetingItem)
+        {
+            TrackMeeting();
+            return true;
+        }
+
+        task = task is { IsDoing: true } && _tasks.Items.Contains(task)
+            ? task
+            : _tasks.Items.FirstOrDefault(t => t.IsDoing && t.Title == resume.Title)
+              ?? _tasks.Items.FirstOrDefault(t => t.IsDoing && resume.Item is not null && t.ItemId == resume.Item);
+        if (task is null)
+        {
+            _sheet.Resume = null; // that task is gone or done: nothing to pick up
+            return false;
+        }
+
+        Track(task);
+        return true;
     }
 
     private void SetTask(DayTask? task)
@@ -81,9 +139,92 @@ public partial class ClockViewModel : ObservableObject
 
     private void Tick()
     {
-        if (_sheet.Heartbeat(DateTime.Now) is { } away)
-            _toast.Show($"Away {TimeSheet.Format(away)}: not counted");
+        var now = DateTime.Now;
+        if (_locked is not null)
+        {
+            _lastTick = now;
+            return;
+        }
+
+        if (_sheet.Heartbeat(now) is { } away) Away(away.From, away.To);
+
+        var last = _lastTick;
+        _lastTick = now;
+
+        // A work block just ended: pause, and come back with the next one.
+        if (_sheet.Running is { } running && last is { } before && _sheet.BlockAt(before) is { } ended && now >= ended.To)
+        {
+            Pause(ended.To, new ResumeInfo(running.Item, running.Title));
+            _toast.Show(_sheet.NextStart(now) is { } next
+                ? $"Work hours: clock paused until {next:H:mm}"
+                : "Work hours over: clock paused until tomorrow");
+        }
+        // A work block just started (or the app started during one): pick the task up again.
+        else if (!IsRunning && _sheet.Resume is { } resume && _sheet.BlockAt(now) is { } started &&
+                 (last is null || last < started.From) && TryResume(resume))
+        {
+            _toast.Show($"Work hours: tracking {Label} again");
+        }
+
         Update();
+    }
+
+    private void OnSessionSwitch(object? sender, SessionSwitchEventArgs e)
+    {
+        if (e.Reason == SessionSwitchReason.SessionLock) _dispatcher.BeginInvoke(Lock);
+        else if (e.Reason == SessionSwitchReason.SessionUnlock) _dispatcher.BeginInvoke(Unlock);
+    }
+
+    private void Lock()
+    {
+        var now = DateTime.Now;
+        if (_sheet.Running is { } running)
+        {
+            var was = new ResumeInfo(running.Item, running.Title);
+            _locked = new Locked(now, was, _task);
+            Pause(now, was);
+        }
+        else
+        {
+            _locked = new Locked(now, null, null);
+        }
+    }
+
+    private void Unlock()
+    {
+        if (_locked is not { } locked) return;
+        _locked = null;
+        var now = DateTime.Now;
+        _lastTick = now;
+
+        if (locked.Was is { } was)
+        {
+            var inWorkHours = _sheet.BlockAt(now) is not null;
+            if (now - locked.At < ShortBreak)
+            {
+                _sheet.AddTime(was.Item, was.Title, locked.At, now); // a coffee: still work
+                if (inWorkHours) TryResume(was, locked.Task);
+            }
+            else
+            {
+                if (inWorkHours) TryResume(was, locked.Task);
+                Away(locked.At, now);
+            }
+        }
+
+        Update();
+        Returned?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>Away during work hours while the clock ran: not counted, but one click counts it as a meeting.</summary>
+    private void Away(DateTime from, DateTime to)
+    {
+        var work = _sheet.WorkTime(from, to);
+        if (work < ShortBreak) return;
+
+        _toast.Show($"Away {TimeSheet.Format(work)}: not counted",
+            () => _sheet.AddTime(TimeSheet.MeetingItem, TimeSheet.MeetingItem, from, to),
+            "Count as meeting", TimeSpan.FromSeconds(15));
     }
 
     private void Update()
@@ -91,14 +232,14 @@ public partial class ClockViewModel : ObservableObject
         var running = _sheet.Running;
         if (running is null)
         {
-            _timer.Stop();
             Label = "";
             ElapsedText = "";
-            ToolTip = "Not tracking. Click to pick what you work on";
+            ToolTip = _sheet.Resume is { } resume
+                ? $"Paused. {resume.Item ?? resume.Title} starts again with work hours. Click to pick what you work on"
+                : "Not tracking. Click to pick what you work on";
         }
         else
         {
-            _timer.Start();
             Label = running.Item ?? running.Title;
             ElapsedText = TimeSheet.Format(_sheet.TodayOn(running.Item, running.Title, DateTime.Now));
             ToolTip = $"{running.Title}: {ElapsedText} today. Click to switch or stop";

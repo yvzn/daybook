@@ -18,10 +18,12 @@ public partial class TodayViewModel : ObservableObject
     private readonly ToastViewModel _toast;
     private readonly OneOnOneBook _oneOnOne;
 
-    public TodayViewModel(TaskList list, OneOnOneBook oneOnOne, ClockViewModel clock, ToastViewModel toast)
+    public TodayViewModel(TaskList list, OneOnOneBook oneOnOne, ClockViewModel clock, CatchupViewModel catchup, ToastViewModel toast)
     {
         List = list;
         Clock = clock;
+        Catchup = catchup;
+        catchup.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(CatchupViewModel.HasGap)) OnPropertyChanged(nameof(ShowCatchup)); };
         _oneOnOne = oneOnOne;
         _toast = toast;
         List.Items.CollectionChanged += OnItemsChanged;
@@ -50,6 +52,17 @@ public partial class TodayViewModel : ObservableObject
     public TaskList List { get; }
 
     public ClockViewModel Clock { get; }
+
+    public CatchupViewModel Catchup { get; }
+
+    /// <summary>After the morning check-up: one question at a time.</summary>
+    public bool ShowCatchup => Catchup.HasGap && !ShowBanner && !IsCheckupOpen;
+
+    protected override void OnPropertyChanged(PropertyChangedEventArgs e)
+    {
+        base.OnPropertyChanged(e);
+        if (e.PropertyName is nameof(ShowBanner) or nameof(IsCheckupOpen)) base.OnPropertyChanged(new PropertyChangedEventArgs(nameof(ShowCatchup)));
+    }
 
     public ObservableCollection<DayTask> Doing { get; } = [];
     public ObservableCollection<DayTask> Planned { get; } = [];

@@ -70,6 +70,26 @@ public partial class TodayView : UserControl
         }
     }
 
+    // Catch-up "Other…": tasks in Doing, Meeting / non work, items tracked lately.
+    private void CatchupOther_Click(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is not TodayViewModel vm) return;
+        var button = (Button)sender;
+
+        var menu = new ContextMenu { PlacementTarget = button, Placement = PlacementMode.Bottom };
+        menu.Items.Add(new MenuItem { Header = "Count on", IsEnabled = false });
+        foreach (var target in vm.Catchup.Targets(vm.Clock.Doing))
+        {
+            var label = target.Item is null ? target.Title
+                : target.Item == target.Title ? target.Item
+                : $"{target.Item} · {ItemIds.Strip(target.Title)}";
+            var item = new MenuItem { Header = new TextBlock { Text = label } };
+            item.Click += (_, _) => vm.Catchup.CountOn(target);
+            menu.Items.Add(item);
+        }
+        menu.IsOpen = true;
+    }
+
     // "→ 1:1": a short menu of this semester's objectives, "Outside objectives", then "Issues & asks". Built on click, so it is current.
     private void SendToOneOnOne_Click(object sender, RoutedEventArgs e)
     {

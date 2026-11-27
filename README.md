@@ -30,8 +30,18 @@ Five tabs:
   **Doing**; click **○ Track** on one of them to move the clock there, or click **● 1h05** to pause.
 - The clock is always visible at the right of the tabs. Click it to switch to a task in Doing, to
   **Meeting / non work**, or to stop.
-- The clock stops when its task leaves Doing (Stop, Done, deleted) and when Daybook closes.
-- PC asleep for more than 5 min: that time is not counted (a toast says how long you were away).
+- The clock stops when its task leaves Doing (Stop, Done, deleted). Stopping it by hand keeps it stopped.
+- **Work hours** (9:00–12:00 and 14:00–18:00 by default, Mon–Fri): the clock pauses when a block ends and picks the
+  same task up when the next one starts, the next morning too. Closing Daybook pauses it the same way: it starts
+  again with work hours next time Daybook runs.
+- **Screen locked**: the clock pauses. Back within 5 min, the time counts as worked. Longer, or the PC slept: that
+  time is not counted, and the toast offers **Count as meeting**. Time outside work hours never counts.
+- **Catch-up**: a banner on Today asks about untracked time, one question at a time:
+  - a working day this week or last with nothing tracked: **Day off**, or count it (whole work hours);
+  - today's work time before Daybook started (30 min or more): count it, or **Not worked**.
+
+  The main button counts it on the best guess (what the clock was last on); **Other…** offers tasks in Doing,
+  **Meeting / non work** and items tracked lately; **Later** asks again next time Daybook starts.
 - Started without an id? Add `#ID` to the title later: the time already tracked on that task goes to the item.
 
 **Timesheet**
@@ -39,6 +49,7 @@ Five tabs:
   **Reported** is what goes in the timesheet: tracked time split proportionally so that each day adds up to exactly
   **1.0** (1h, 30 min, 30 min, 3h → 0.2, 0.1, 0.1, 0.6). Rounding uses the largest remainder, so the day never ends
   up at 0.9 or 1.1. An item with too little time to earn a tenth shows a faded **<0.1**.
+- **Work hours** at the top right: click to change them, e.g. `9-12, 14-18` or `8h30-12h, 13h30-17h`.
 - Click a day's type to switch between **Full day** (1.0), **Half day** (0.5) and **Off** (0).
 - Click a number to change it. The day then keeps your numbers instead of following tracked time; **↺ Reset**
   goes back. A day that doesn't add up turns amber: fix it, or click **OK as is** to say it's on purpose.
@@ -122,7 +133,7 @@ Everything is saved automatically under `%AppData%\Daybook\`:
 
 - `team.json`: team, meeting length and "off until" dates.
 - `tasks.json`: your tasks, and the date of the last morning check-up.
-- `time.json`: tracked time, and the day types and numbers typed in the timesheet.
+- `time.json`: tracked time, work hours, and the day types and numbers typed in the timesheet.
 
 Delete a file to start that part over.
 The standup itself (who has spoken, timings, "away today") lives in memory only and starts fresh on each launch.

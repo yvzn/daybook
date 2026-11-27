@@ -26,7 +26,7 @@ public partial class App : Application
         _taskStore.Flush();
         _retroStore.Flush();
         _oneOnOneStore.Flush();
-        _main?.Clock.Stop(); // a closed app tracks nothing
+        _main?.Clock.Shutdown(); // a closed app tracks nothing; the task is picked up again with work hours
         _timeStore.Flush();
         base.OnExit(e);
     }

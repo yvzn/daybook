@@ -23,6 +23,56 @@ public partial class TimesheetViewModel(TimeSheet sheet, ToastViewModel toast) :
     internal TimeSheet Sheet => sheet;
     internal ToastViewModel Toast => toast;
 
+    /// <summary>"9:00–12:00, 14:00–18:00": when the clock runs by itself. Typing "9-12, 14-18" is enough.</summary>
+    public string WorkHoursText
+    {
+        get => FormatHours(sheet.WorkHours);
+        set
+        {
+            if (ParseHours(value) is { } blocks)
+            {
+                var before = sheet.WorkHours.ToList();
+                sheet.SetWorkHours(blocks);
+                if (!before.SequenceEqual(blocks))
+                    toast.Show($"Work hours: {FormatHours(blocks)}", () => { sheet.SetWorkHours(before); OnPropertyChanged(nameof(WorkHoursText)); });
+            }
+            else
+            {
+                toast.Show("Use e.g. 9-12, 14-18");
+            }
+            OnPropertyChanged(nameof(WorkHoursText));
+        }
+    }
+
+    internal static string FormatHours(IEnumerable<WorkBlock> blocks) =>
+        string.Join(", ", blocks.Select(b => $"{b.Start:H:mm}–{b.End:H:mm}"));
+
+    /// <summary>"9-12, 14-18", "9:30–12h", "08.45-17"... Blocks must not overlap. Null when it doesn't make sense.</summary>
+    internal static IReadOnlyList<WorkBlock>? ParseHours(string text)
+    {
+        var blocks = new List<WorkBlock>();
+        foreach (var part in text.Split([',', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            if (part.Split(['-', '–'], StringSplitOptions.TrimEntries) is not [var a, var b] ||
+                ParseTime(a) is not { } start || ParseTime(b) is not { } end || start >= end) return null;
+            blocks.Add(new WorkBlock(start, end));
+        }
+
+        blocks.Sort((x, y) => x.Start.CompareTo(y.Start));
+        for (var i = 1; i < blocks.Count; i++)
+            if (blocks[i].Start < blocks[i - 1].End) return null;
+        return blocks.Count > 0 ? blocks : null;
+    }
+
+    private static TimeOnly? ParseTime(string text)
+    {
+        text = text.Trim().ToLowerInvariant().Replace('h', ':').Replace('.', ':').TrimEnd(':');
+        if (!text.Contains(':')) text += ":00";
+        return TimeOnly.TryParseExact(text, ["H:mm", "HH:mm"], CultureInfo.InvariantCulture, DateTimeStyles.None, out var time)
+            ? time
+            : null;
+    }
+
     public void Refresh()
     {
         var today = WorkDays.Today;

@@ -11,8 +11,15 @@ public enum DayKind { Full, Half, Off }
 /// <summary>
 /// One day of the timesheet. <see cref="Pinned"/>: tenths typed by hand, which stop the automatic split.
 /// <see cref="Intended"/>: a total other than the day's target, acknowledged on purpose.
+/// <see cref="SettledUntil"/>: untracked time before this was looked at in the catch-up; don't ask again.
 /// </summary>
-public sealed record DayState(DayKind Kind, bool Intended = false, Dictionary<string, int>? Pinned = null);
+public sealed record DayState(DayKind Kind, bool Intended = false, Dictionary<string, int>? Pinned = null, DateTime? SettledUntil = null);
+
+/// <summary>A stretch of the working day, e.g. 9:00–12:00. Same every working day (Mon–Fri).</summary>
+public sealed record WorkBlock(TimeOnly Start, TimeOnly End);
+
+/// <summary>What the clock was on when it paused by itself (end of work hours, screen locked, app closed).</summary>
+public sealed record ResumeInfo(string? Item, string Title);
 
 /// <summary>
 /// Time tracked per item and what gets reported in the company timesheet, in tenths of a day.
@@ -35,9 +42,128 @@ public sealed class TimeSheet
     /// <summary>Older data is purged silently: the sheet only shows this week and last week.</summary>
     private const int KeepDays = 35;
 
+    public static readonly IReadOnlyList<WorkBlock> DefaultWorkHours =
+        [new(new TimeOnly(9, 0), new TimeOnly(12, 0)), new(new TimeOnly(14, 0), new TimeOnly(18, 0))];
+
     private readonly Dictionary<DateOnly, DayState> _days = [];
+    private List<WorkBlock> _workHours = [.. DefaultWorkHours];
+    private ResumeInfo? _resume;
 
     public List<TimeEntry> Entries { get; } = [];
+
+    public IReadOnlyList<WorkBlock> WorkHours => _workHours;
+
+    /// <summary>Picked up again when work hours start or the screen is unlocked. A manual stop clears it.</summary>
+    public ResumeInfo? Resume
+    {
+        get => _resume;
+        set
+        {
+            if (_resume == value) return;
+            _resume = value;
+            OnChanged();
+        }
+    }
+
+    public void SetWorkHours(IEnumerable<WorkBlock> blocks)
+    {
+        _workHours = [.. blocks.OrderBy(b => b.Start)];
+        OnChanged();
+    }
+
+    /// <summary>The day's work blocks as times; none on a weekend or a day off.</summary>
+    public IEnumerable<(DateTime From, DateTime To)> WorkBlocks(DateOnly day) =>
+        Day(day).Kind == DayKind.Off ? [] : _workHours.Select(b => (day.ToDateTime(b.Start), day.ToDateTime(b.End))).ToList();
+
+    /// <summary>The work block <paramref name="time"/> falls in, if any.</summary>
+    public (DateTime From, DateTime To)? BlockAt(DateTime time)
+    {
+        foreach (var block in WorkBlocks(DateOnly.FromDateTime(time)))
+            if (time >= block.From && time < block.To) return block;
+        return null;
+    }
+
+    /// <summary>Next work block starting after <paramref name="time"/>, the same day.</summary>
+    public DateTime? NextStart(DateTime time) =>
+        WorkBlocks(DateOnly.FromDateTime(time)).Select(b => (DateTime?)b.From).FirstOrDefault(start => start > time);
+
+    /// <summary>The parts of [from, to) inside work hours.</summary>
+    public IEnumerable<(DateTime From, DateTime To)> WorkIntervals(DateTime from, DateTime to)
+    {
+        for (var day = DateOnly.FromDateTime(from); day <= DateOnly.FromDateTime(to); day = day.AddDays(1))
+        {
+            foreach (var (start, end) in WorkBlocks(day))
+            {
+                var a = start > from ? start : from;
+                var b = end < to ? end : to;
+                if (b > a) yield return (a, b);
+            }
+        }
+    }
+
+    public TimeSpan WorkTime(DateTime from, DateTime to) =>
+        WorkIntervals(from, to).Aggregate(TimeSpan.Zero, (sum, i) => sum + (i.To - i.From));
+
+    /// <summary>Counts [from, to) on an item after the fact, work hours only. Returns what was added, for undo.</summary>
+    public IReadOnlyList<TimeEntry> AddTime(string? item, string title, DateTime from, DateTime to)
+    {
+        var added = WorkIntervals(from, to).Where(i => i.To - i.From >= MinEntry)
+            .Select(i => new TimeEntry(item, title, i.From, i.To)).ToList();
+        if (added.Count == 0) return added;
+        Entries.AddRange(added);
+        OnChanged();
+        return added;
+    }
+
+    public void RemoveEntries(IEnumerable<TimeEntry> entries)
+    {
+        foreach (var entry in entries) Entries.Remove(entry);
+        OnChanged();
+    }
+
+    /// <summary>Work time on that day before <paramref name="until"/> with nothing tracked.</summary>
+    public List<(DateTime From, DateTime To)> Untracked(DateOnly day, DateTime until, DateTime now)
+    {
+        var start = day.ToDateTime(TimeOnly.MinValue);
+        var end = start.AddDays(1) < until ? start.AddDays(1) : until;
+        var free = WorkIntervals(start, end).ToList();
+        foreach (var entry in AllEntries(now))
+            free = [.. free.SelectMany(f => Subtract(f, entry.Start, entry.End))];
+        return free;
+    }
+
+    /// <summary>First day anything was tracked: before it, empty days are not "missing", tracking hadn't started.</summary>
+    public DateOnly? FirstTrackedDay => Entries.Count == 0 ? null : DateOnly.FromDateTime(Entries.Min(e => e.Start));
+
+    /// <summary>
+    /// Best guess for untracked time before <paramref name="time"/>: the work item with the most time on the last
+    /// tracked day. "Meeting / non work" only when nothing else was tracked that day.
+    /// </summary>
+    public ResumeInfo? GuessBefore(DateTime time)
+    {
+        var before = Entries.Where(e => e.Start < time).ToList();
+        if (before.Count == 0) return null;
+
+        var lastDay = before.Max(e => DateOnly.FromDateTime(e.Start));
+        var thatDay = before.Where(e => DateOnly.FromDateTime(e.Start) == lastDay).ToList();
+        var work = thatDay.Where(e => e.Item != MeetingItem).ToList();
+        var best = (work.Count > 0 ? work : thatDay)
+            .GroupBy(e => e.Item ?? ItemIds.Strip(e.Title))
+            .MaxBy(g => g.Sum(e => (e.End - e.Start).Ticks))!
+            .MaxBy(e => e.End)!;
+        return new ResumeInfo(best.Item, best.Title);
+    }
+
+    private static IEnumerable<(DateTime From, DateTime To)> Subtract((DateTime From, DateTime To) free, DateTime start, DateTime end)
+    {
+        if (end <= free.From || start >= free.To)
+        {
+            yield return free;
+            yield break;
+        }
+        if (start > free.From) yield return (free.From, start);
+        if (end < free.To) yield return (end, free.To);
+    }
 
     public IReadOnlyDictionary<DateOnly, DayState> Days => _days;
 
@@ -74,18 +200,17 @@ public sealed class TimeSheet
         OnChanged();
     }
 
-    /// <summary>Called regularly while the app runs. Returns how long it was away, if the PC slept in between.</summary>
-    public TimeSpan? Heartbeat(DateTime now)
+    /// <summary>Called regularly while the app runs. Returns when it was away, if the PC slept in between.</summary>
+    public (DateTime From, DateTime To)? Heartbeat(DateTime now)
     {
         if (Running is not { } running) return null;
 
-        var away = now - running.LastSeen;
-        if (away > AwayAfter)
+        if (now - running.LastSeen > AwayAfter)
         {
             Close(now);
             Running = running with { Since = now, LastSeen = now };
             OnChanged();
-            return away;
+            return (running.LastSeen, now);
         }
 
         Running = running with { LastSeen = now };
@@ -115,7 +240,7 @@ public sealed class TimeSheet
 
     public void SetDay(DateOnly day, DayState state)
     {
-        if (state.Kind == DefaultKind(day) && !state.Intended && state.Pinned is null)
+        if (state.Kind == DefaultKind(day) && !state.Intended && state.Pinned is null && state.SettledUntil is null)
             _days.Remove(day);
         else
             _days[day] = state;
@@ -190,10 +315,13 @@ public sealed class TimeSheet
     }
 
     /// <summary>Loading from disk. A clock still running means the app did not exit cleanly: it ends when last seen.</summary>
-    public void Restore(IEnumerable<TimeEntry> entries, IEnumerable<(DateOnly Day, DayState State)> days, RunningClock? running, DateTime now)
+    public void Restore(IEnumerable<TimeEntry> entries, IEnumerable<(DateOnly Day, DayState State)> days, RunningClock? running,
+        IReadOnlyList<WorkBlock>? workHours, ResumeInfo? resume, DateTime now)
     {
         Entries.AddRange(entries);
         foreach (var (day, state) in days) _days[day] = state;
+        if (workHours is { Count: > 0 }) _workHours = [.. workHours.OrderBy(b => b.Start)];
+        _resume = resume ?? (running is null ? null : new ResumeInfo(running.Item, running.Title));
         Running = running;
         Stop(now);
 

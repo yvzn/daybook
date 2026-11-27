@@ -14,6 +14,7 @@ public partial class MainViewModel : ObservableObject
 
     public ToastViewModel Toast { get; } = new();
     public ClockViewModel Clock { get; }
+    public CatchupViewModel Catchup { get; }
     public TodayViewModel Today { get; }
     public TimesheetViewModel Timesheet { get; }
     public StandupNotesViewModel Notes { get; }
@@ -37,7 +38,9 @@ public partial class MainViewModel : ObservableObject
     {
         _oneOnOneBook = oneOnOne;
         Clock = new ClockViewModel(time, tasks, Toast);
-        Today = new TodayViewModel(tasks, oneOnOne, Clock, Toast);
+        Catchup = new CatchupViewModel(time, Toast);
+        Clock.Returned += (_, _) => Catchup.Refresh();
+        Today = new TodayViewModel(tasks, oneOnOne, Clock, Catchup, Toast);
         Timesheet = new TimesheetViewModel(time, Toast);
         Notes = new StandupNotesViewModel(tasks, Toast);
         Standup = new StandupViewModel(team, Notes, Toast, () => CurrentPage = EditTeam!);
@@ -80,10 +83,18 @@ public partial class MainViewModel : ObservableObject
     }
 
     /// <summary>Window got focus: pick up a new day if the app stayed open overnight.</summary>
-    public void OnWindowActivated() => Today.RefreshDay();
+    public void OnWindowActivated()
+    {
+        Today.RefreshDay();
+        Catchup.Refresh();
+    }
 
     [RelayCommand]
-    private void ShowToday() => CurrentPage = Today;
+    private void ShowToday()
+    {
+        Catchup.Refresh();
+        CurrentPage = Today;
+    }
 
     [RelayCommand]
     private void ShowTimesheet()

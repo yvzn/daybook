@@ -21,20 +21,26 @@ public partial class ToastViewModel : ObservableObject
     [ObservableProperty]
     private bool _canUndo;
 
+    /// <summary>"Undo" most of the time; another word when the action is not an undo ("Count as meeting").</summary>
+    [ObservableProperty]
+    private string _actionLabel = "Undo";
+
     /// <summary>Goes up on every Show, even one replacing a toast still visible: the view replays its entrance on it.</summary>
     [ObservableProperty]
     private int _showCount;
 
     public ToastViewModel() => _timer.Tick += (_, _) => Hide();
 
-    public void Show(string message, Action? undo = null)
+    public void Show(string message, Action? undo = null, string actionLabel = "Undo", TimeSpan? duration = null)
     {
         Message = message;
         _undo = undo;
         CanUndo = undo is not null;
+        ActionLabel = actionLabel;
         IsVisible = true;
         ShowCount++;
         _timer.Stop();
+        _timer.Interval = duration ?? TimeSpan.FromSeconds(5);
         _timer.Start();
     }
 

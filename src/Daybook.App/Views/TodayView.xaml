@@ -216,24 +216,51 @@
             <TextBlock Text="Today" Style="{StaticResource PageTitle}" />
         </DockPanel>
 
-        <!-- New day: a banner, not a popup. "Later" leaves everything as it is. -->
-        <Border Grid.Row="1" Margin="0,12,0,0" Padding="14,10" CornerRadius="8"
-                Background="{StaticResource AccentSoftBrush}" BorderBrush="{StaticResource AccentBrush}" BorderThickness="1"
-                Visibility="{Binding ShowBanner, Converter={StaticResource BoolToVisibility}}">
-            <DockPanel>
-                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                    <Button Content="Later" Command="{Binding DismissBannerCommand}" Style="{StaticResource LinkButton}"
-                            Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,8,0" />
-                    <Button Content="Start" Command="{Binding StartCheckupCommand}" Style="{StaticResource PrimaryButton}"
-                            FontSize="14" Padding="16,6" />
-                </StackPanel>
-                <TextBlock FontSize="15" VerticalAlignment="Center" Foreground="{StaticResource TextPrimaryBrush}" TextWrapping="Wrap">
-                    <Run Text="{StaticResource Icon.Sun}" FontFamily="{StaticResource IconFont}" FontSize="16"
-                         Foreground="{StaticResource WarnBrush}" />
-                    <Run Text=" New day. Review yesterday's tasks? (1 min)" />
-                </TextBlock>
-            </DockPanel>
-        </Border>
+        <StackPanel Grid.Row="1">
+            <!-- New day: a banner, not a popup. "Later" leaves everything as it is. -->
+            <Border Margin="0,12,0,0" Padding="14,10" CornerRadius="8"
+                    Background="{StaticResource AccentSoftBrush}" BorderBrush="{StaticResource AccentBrush}" BorderThickness="1"
+                    Visibility="{Binding ShowBanner, Converter={StaticResource BoolToVisibility}}">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                        <Button Content="Later" Command="{Binding DismissBannerCommand}" Style="{StaticResource LinkButton}"
+                                Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,8,0" />
+                        <Button Content="Start" Command="{Binding StartCheckupCommand}" Style="{StaticResource PrimaryButton}"
+                                FontSize="14" Padding="16,6" />
+                    </StackPanel>
+                    <TextBlock FontSize="15" VerticalAlignment="Center" Foreground="{StaticResource TextPrimaryBrush}" TextWrapping="Wrap">
+                        <Run Text="{StaticResource Icon.Sun}" FontFamily="{StaticResource IconFont}" FontSize="16"
+                             Foreground="{StaticResource WarnBrush}" />
+                        <Run Text=" New day. Review yesterday's tasks? (1 min)" />
+                    </TextBlock>
+                </DockPanel>
+            </Border>
+
+            <!-- Untracked time: one question at a time, best guess as the main button. "Later" asks again next launch -->
+            <Border Margin="0,12,0,0" Padding="14,10" CornerRadius="8" DataContext="{Binding Catchup}"
+                    Background="{StaticResource SurfaceSecondaryBrush}" BorderBrush="{StaticResource BorderDefaultBrush}" BorderThickness="1"
+                    Visibility="{Binding DataContext.ShowCatchup, ElementName=Root, Converter={StaticResource BoolToVisibility}}">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button Content="Later" Command="{Binding LaterCommand}" Style="{StaticResource LinkButton}"
+                                Foreground="{StaticResource TextSecondaryBrush}" />
+                        <Button Content="{Binding OffLabel}" Command="{Binding OffCommand}" Style="{StaticResource LinkButton}"
+                                Foreground="{StaticResource TextSecondaryBrush}" />
+                        <Button Content="Other…" Click="CatchupOther_Click" Style="{StaticResource LinkButton}" Margin="0,0,8,0"
+                                ToolTip="Count it on another item" />
+                        <Button Content="{Binding GuessLabel}" Command="{Binding CountOnGuessCommand}" Style="{StaticResource PrimaryButton}"
+                                FontSize="14" Padding="14,6" ToolTip="What the clock was last on"
+                                Visibility="{Binding HasGuess, Converter={StaticResource BoolToVisibility}}" />
+                    </StackPanel>
+                    <TextBlock FontSize="15" VerticalAlignment="Center" Foreground="{StaticResource TextPrimaryBrush}" TextWrapping="Wrap"
+                               Margin="0,0,12,0">
+                        <Run Text="{StaticResource Icon.Clock}" FontFamily="{StaticResource IconFont}" FontSize="15"
+                             Foreground="{StaticResource TextSecondaryBrush}" />
+                        <Run Text="{Binding Message, Mode=OneWay}" />
+                    </TextBlock>
+                </DockPanel>
+            </Border>
+        </StackPanel>
 
         <!-- Task list -->
         <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" Margin="0,12,0,0"
