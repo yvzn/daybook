@@ -104,6 +104,18 @@ public partial class TimesheetViewModel(TimeSheet sheet, ToastViewModel toast) :
             return;
         }
 
+        SetTenths(day, key, tenths);
+    }
+
+    /// <summary>One tenth up or down: from <paramref name="text"/> when typed in the cell (not saved yet), else from the saved value.</summary>
+    internal void Step(DateOnly day, string key, string? text, int saved, int delta)
+    {
+        var from = text is not null && TryParseTenths(text, out var typed) ? typed : saved;
+        SetTenths(day, key, Math.Clamp(from + delta, 0, 10));
+    }
+
+    private void SetTenths(DateOnly day, string key, int tenths)
+    {
         var current = sheet.Reported(day, DateTime.Now);
         if (current.GetValueOrDefault(key) == tenths) return;
 
@@ -298,10 +310,21 @@ public sealed class ItemRowViewModel(string key, string? titles, IReadOnlyList<C
     public string WeekText => HasTime ? TimesheetViewModel.FormatTenths(cells.Sum(c => c.Tenths)) : "";
 }
 
-/// <summary>One item on one day. Text is the reported tenths; typing in it pins the day.</summary>
-public sealed class CellViewModel(TimesheetViewModel owner, DateOnly day, string key, int tenths, TimeSpan tracked, bool isFuture)
+/// <summary>One item on one day. Text is the reported tenths; typing in it, − / + or ↑ / ↓ pin the day.</summary>
+public sealed partial class CellViewModel(TimesheetViewModel owner, DateOnly day, string key, int tenths, TimeSpan tracked, bool isFuture)
 {
+    public DateOnly Day => day;
+    public string Key => key;
     public int Tenths => tenths;
+
+    [RelayCommand]
+    private void Decrease() => owner.Step(day, key, null, tenths, -1);
+
+    [RelayCommand]
+    private void Increase() => owner.Step(day, key, null, tenths, +1);
+
+    /// <summary>↑ / ↓ in the cell, from what is typed in it.</summary>
+    internal void Step(string typed, int delta) => owner.Step(day, key, typed, tenths, delta);
 
     public string Text
     {

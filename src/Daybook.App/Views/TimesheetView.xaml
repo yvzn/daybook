@@ -50,6 +50,31 @@
         </Style>
 
         <!-- Header, rows and totals share columns: item | Mon..Fri (84 each) | week -->
+        <!-- − / + on a cell: small, hidden until the cell is hovered -->
+        <Style x:Key="StepButton" TargetType="Button">
+            <Setter Property="Opacity" Value="0" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="Width" Value="18" />
+            <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="Transparent" CornerRadius="4">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{StaticResource SurfaceTertiaryBrush}" />
+                                <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <ItemsPanelTemplate x:Key="FiveColumns">
             <UniformGrid Rows="1" Columns="5" />
         </ItemsPanelTemplate>
@@ -156,10 +181,32 @@
                                                 <ItemsControl Grid.Column="1" ItemsSource="{Binding Cells}" ItemsPanel="{StaticResource FiveColumns}">
                                                     <ItemsControl.ItemTemplate>
                                                         <DataTemplate>
-                                                            <TextBox Style="{StaticResource CellBox}" Tag="{Binding Hint}"
-                                                                     Text="{Binding Text, UpdateSourceTrigger=Explicit}"
-                                                                     ToolTip="{Binding ToolTip}" IsEnabled="{Binding IsEditable}"
-                                                                     KeyDown="Cell_KeyDown" LostKeyboardFocus="Cell_LostKeyboardFocus" />
+                                                            <!-- − value +: steps of 0.1. Buttons on hover; ↑ / ↓ do the same from the keyboard -->
+                                                            <Grid x:Name="Cell" Background="Transparent" IsEnabled="{Binding IsEditable}">
+                                                                <Grid.ColumnDefinitions>
+                                                                    <ColumnDefinition Width="Auto" />
+                                                                    <ColumnDefinition Width="*" />
+                                                                    <ColumnDefinition Width="Auto" />
+                                                                </Grid.ColumnDefinitions>
+                                                                <Button x:Name="Minus" Style="{StaticResource StepButton}" Content="−"
+                                                                        Command="{Binding DecreaseCommand}" ToolTip="0.1 less" />
+                                                                <TextBox Grid.Column="1" Style="{StaticResource CellBox}" Margin="0" Tag="{Binding Hint}"
+                                                                         Text="{Binding Text, UpdateSourceTrigger=Explicit}" ToolTip="{Binding ToolTip}"
+                                                                         PreviewKeyDown="Cell_PreviewKeyDown"
+                                                                         KeyDown="Cell_KeyDown" LostKeyboardFocus="Cell_LostKeyboardFocus" />
+                                                                <Button x:Name="Plus" Grid.Column="2" Style="{StaticResource StepButton}" Content="+"
+                                                                        Command="{Binding IncreaseCommand}" ToolTip="0.1 more" />
+                                                            </Grid>
+                                                            <DataTemplate.Triggers>
+                                                                <Trigger SourceName="Cell" Property="IsMouseOver" Value="True">
+                                                                    <Setter TargetName="Minus" Property="Opacity" Value="1" />
+                                                                    <Setter TargetName="Plus" Property="Opacity" Value="1" />
+                                                                </Trigger>
+                                                                <Trigger SourceName="Cell" Property="IsEnabled" Value="False">
+                                                                    <Setter TargetName="Minus" Property="Visibility" Value="Hidden" />
+                                                                    <Setter TargetName="Plus" Property="Visibility" Value="Hidden" />
+                                                                </Trigger>
+                                                            </DataTemplate.Triggers>
                                                         </DataTemplate>
                                                     </ItemsControl.ItemTemplate>
                                                 </ItemsControl>

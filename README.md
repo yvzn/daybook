@@ -51,7 +51,8 @@ Five tabs:
   up at 0.9 or 1.1. An item with too little time to earn a tenth shows a faded **<0.1**.
 - **Work hours** at the top right: click to change them, e.g. `9-12, 14-18` or `8h30-12h, 13h30-17h`.
 - Click a day's type to switch between **Full day** (1.0), **Half day** (0.5) and **Off** (0).
-- Click a number to change it. The day then keeps your numbers instead of following tracked time; **↺ Reset**
+- Click a number to change it, hover a cell and click **−** / **+**, or press **↑** / **↓** in it: steps of 0.1,
+  saved at once. The day then keeps your numbers instead of following tracked time; **↺ Reset**
   goes back. A day that doesn't add up turns amber: fix it, or click **OK as is** to say it's on purpose.
 - **+ Add item** adds a row for an item you forgot to track, to type its tenths in.
 - **Copy** puts the week on the clipboard: one row per item, one column per day, tab-separated, numbers in your
