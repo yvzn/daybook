@@ -4,6 +4,7 @@ using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Daybook.App.Models;
+using Daybook.App.Services;
 using Microsoft.Win32;
 
 namespace Daybook.App.ViewModels;
@@ -12,30 +13,45 @@ namespace Daybook.App.ViewModels;
 /// The one clock: runs on a single task (or on "Meeting / non work") at a time, shown in the tab bar.
 /// Doing can still hold several tasks; the clock is on one of them. It stops when that task leaves Doing.
 /// It follows work hours by itself: pauses when a block ends, picks the same task up when the next one starts
-/// (also the next morning, or when the app starts). Locking the screen pauses it too.
+/// (also the next morning, or when the app starts). Locking the screen, or no keyboard and mouse for a while, pause it too.
+/// Every hour on the same thing, a popup checks it's still right ("Still on #319550?").
 /// </summary>
 public partial class ClockViewModel : ObservableObject
 {
     /// <summary>Back within this: a coffee, it counts as worked. Longer: not counted, with a one-click "Count as meeting".</summary>
     private static readonly TimeSpan ShortBreak = TimeSpan.FromMinutes(5);
 
+    /// <summary>Easy to drift: after this long on the same thing (or not tracking during work hours), ask.</summary>
+    private static readonly TimeSpan AskEvery = TimeSpan.FromHours(1);
+
+    /// <summary>No keyboard or mouse for this long: away from the desk, even with the screen unlocked.</summary>
+    private static readonly TimeSpan IdleAfter = TimeSpan.FromMinutes(15);
+
+    private const string ReminderKind = "reminder";
+    private const string AwayKind = "away";
+
     private readonly TimeSheet _sheet;
     private readonly TaskList _tasks;
     private readonly ToastViewModel _toast;
+    private readonly IShell _shell;
     private readonly Dispatcher _dispatcher = Dispatcher.CurrentDispatcher;
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(30) };
     private DayTask? _task;
     private DateTime? _lastTick;
     private Locked? _locked;
+    private Locked? _idle;
+    private DateTime _confirmedAt = DateTime.Now;
+    private DateTime? _notTrackingSince;
 
     /// <summary>Screen locked at <see cref="At"/>; <see cref="Was"/> is what the clock was on (null: it wasn't running).</summary>
     private sealed record Locked(DateTime At, ResumeInfo? Was, DayTask? Task);
 
-    public ClockViewModel(TimeSheet sheet, TaskList tasks, ToastViewModel toast)
+    public ClockViewModel(TimeSheet sheet, TaskList tasks, ToastViewModel toast, IShell shell)
     {
         _sheet = sheet;
         _tasks = tasks;
         _toast = toast;
+        _shell = shell;
         _timer.Tick += (_, _) => Tick();
         tasks.Items.CollectionChanged += OnItemsChanged;
         foreach (var task in tasks.Items) task.PropertyChanged += OnTaskChanged;
@@ -46,6 +62,9 @@ public partial class ClockViewModel : ObservableObject
 
     /// <summary>The user came back (screen unlocked): untracked time may need a look.</summary>
     public event EventHandler? Returned;
+
+    /// <summary>The last work block of the day just ended: time for a look at today's numbers.</summary>
+    public event EventHandler? DayEnded;
 
     public bool IsRunning => _sheet.Running is not null;
 
@@ -70,7 +89,8 @@ public partial class ClockViewModel : ObservableObject
         SetTask(task);
         _sheet.Start(task.ItemId, task.Title, DateTime.Now);
         _sheet.Resume = null;
-        if (task.ItemId is null) _toast.Show("Tracking. Add #ID to the title for the timesheet");
+        Confirmed();
+        if (task.ItemId is null) _toast.Show("Tracking. Add the ticket (#12345) to the title for the timesheet");
         Update();
     }
 
@@ -80,6 +100,7 @@ public partial class ClockViewModel : ObservableObject
         SetTask(null);
         _sheet.Start(TimeSheet.MeetingItem, TimeSheet.MeetingItem, DateTime.Now);
         _sheet.Resume = null;
+        Confirmed();
         Update();
     }
 
@@ -130,6 +151,14 @@ public partial class ClockViewModel : ObservableObject
         return true;
     }
 
+    /// <summary>What the clock is on was just picked or confirmed: next "Still on…?" in an hour.</summary>
+    private void Confirmed()
+    {
+        _confirmedAt = DateTime.Now;
+        _notTrackingSince = null;
+        _shell.Dismiss(ReminderKind);
+    }
+
     private void SetTask(DayTask? task)
     {
         if (_task is not null) _task.IsClocked = false;
@@ -151,6 +180,8 @@ public partial class ClockViewModel : ObservableObject
         var last = _lastTick;
         _lastTick = now;
 
+        if (CheckIdle(now)) return;
+
         // A work block just ended: pause, and come back with the next one.
         if (_sheet.Running is { } running && last is { } before && _sheet.BlockAt(before) is { } ended && now >= ended.To)
         {
@@ -166,8 +197,84 @@ public partial class ClockViewModel : ObservableObject
             _toast.Show($"Work hours: tracking {Label} again");
         }
 
+        if (last is { } previous && _sheet.WorkBlocks(DateOnly.FromDateTime(now)).LastOrDefault() is { To: var dayEnd } &&
+            dayEnd != default && previous < dayEnd && now >= dayEnd)
+            DayEnded?.Invoke(this, EventArgs.Empty);
+
         Update();
+        Remind(now);
     }
+
+    /// <summary>
+    /// No keyboard or mouse for <see cref="IdleAfter"/>: pause from the last input. On return, ask what that was.
+    /// Returns true while idle (nothing else to do).
+    /// </summary>
+    private bool CheckIdle(DateTime now)
+    {
+        var idle = NativeMethods.IdleTime();
+        if (_idle is null && _sheet.Running is { } running && idle >= IdleAfter)
+        {
+            var since = now - idle;
+            var was = new ResumeInfo(running.Item, running.Title);
+            _idle = new Locked(since, was, _task);
+            Pause(since, was);
+            return true;
+        }
+
+        if (_idle is not { } away) return false;
+        if (idle >= TimeSpan.FromMinutes(1)) return true;
+
+        _idle = null;
+        if (_sheet.BlockAt(now) is not null && away.Was is { } resume) TryResume(resume, away.Task);
+        Away(away.At, now, away.Was, idle: true);
+        Update();
+        return true;
+    }
+
+    /// <summary>An hour on the same thing: still right? An hour of work time not tracking: what are you on?</summary>
+    private void Remind(DateTime now)
+    {
+        if (_sheet.Running is { } running)
+        {
+            _notTrackingSince = null;
+            if (now - _confirmedAt < AskEvery) return;
+            _confirmedAt = now;
+            AskStillOn(running);
+            return;
+        }
+
+        if (_sheet.BlockAt(now) is null)
+        {
+            _notTrackingSince = null;
+            return;
+        }
+        _notTrackingSince ??= now;
+        if (now - _notTrackingSince < AskEvery) return;
+        _notTrackingSince = now;
+        AskWhatNow();
+    }
+
+    private void AskStillOn(RunningClock running)
+    {
+        var actions = new List<NudgeAction> { new("Yes", Confirmed, IsPrimary: true) };
+        actions.AddRange(Doing.Where(t => t != _task).Take(3).Select(t => new NudgeAction($"→ {Short(t)}", () => Track(t))));
+        if (running.Item != TimeSheet.MeetingItem) actions.Add(new NudgeAction("→ Meeting", TrackMeeting));
+        actions.Add(new NudgeAction("Stop", Stop));
+
+        _shell.Nudge(new Nudge(ReminderKind, $"Still on {Label}?",
+            $"{(running.Item is null ? "" : ItemIds.Strip(running.Title) + " · ")}{ElapsedText} today",
+            actions, TimeSpan.FromSeconds(30), Confirmed));
+    }
+
+    private void AskWhatNow()
+    {
+        var actions = Doing.Take(3).Select(t => new NudgeAction(Short(t), () => Track(t))).ToList();
+        actions.Add(new NudgeAction("Meeting", TrackMeeting));
+        actions.Add(new NudgeAction("Not now", () => { }));
+        _shell.Nudge(new Nudge(ReminderKind, "Not tracking. What are you on?", null, actions, TimeSpan.FromSeconds(30)));
+    }
+
+    private static string Short(DayTask task) => task.ItemId is { } id ? $"#{id}" : ItemIds.Strip(task.Title);
 
     private void OnSessionSwitch(object? sender, SessionSwitchEventArgs e)
     {
@@ -208,7 +315,7 @@ public partial class ClockViewModel : ObservableObject
             else
             {
                 if (inWorkHours) TryResume(was, locked.Task);
-                Away(locked.At, now);
+                Away(locked.At, now, was);
             }
         }
 
@@ -216,15 +323,33 @@ public partial class ClockViewModel : ObservableObject
         Returned?.Invoke(this, EventArgs.Empty);
     }
 
-    /// <summary>Away during work hours while the clock ran: not counted, but one click counts it as a meeting.</summary>
-    private void Away(DateTime from, DateTime to)
+    /// <summary>
+    /// Away during work hours while the clock ran: not counted, but one click counts it. In the window's toast when
+    /// it's in front; otherwise a popup, which stays until answered (you're just back, you'll see it).
+    /// After no activity, the likely answer is the same task (reading, thinking); after a lock, a meeting.
+    /// </summary>
+    private void Away(DateTime from, DateTime to, ResumeInfo? was = null, bool idle = false)
     {
         var work = _sheet.WorkTime(from, to);
         if (work < ShortBreak) return;
 
-        _toast.Show($"Away {TimeSheet.Format(work)}: not counted",
-            () => _sheet.AddTime(TimeSheet.MeetingItem, TimeSheet.MeetingItem, from, to),
-            "Count as meeting", TimeSpan.FromSeconds(15));
+        void CountAsMeeting() => _sheet.AddTime(TimeSheet.MeetingItem, TimeSheet.MeetingItem, from, to);
+        if (_shell.IsInFront && !idle)
+        {
+            _toast.Show($"Away {TimeSheet.Format(work)}: not counted", CountAsMeeting, "Count as meeting", TimeSpan.FromSeconds(15));
+            return;
+        }
+
+        var actions = new List<NudgeAction>();
+        if (was is { } item && item.Item != TimeSheet.MeetingItem)
+            actions.Add(new NudgeAction($"Count on {item.Item ?? ItemIds.Strip(item.Title)}",
+                () => _sheet.AddTime(item.Item, item.Title, from, to), IsPrimary: idle));
+        actions.Add(new NudgeAction("Count as meeting", CountAsMeeting, IsPrimary: !idle));
+        actions.Add(new NudgeAction("Not counted", () => { }));
+
+        _shell.Nudge(new Nudge(AwayKind,
+            idle ? $"No activity for {TimeSheet.Format(work)}" : $"Away {TimeSheet.Format(work)}",
+            $"{from:H:mm}–{to:H:mm}, not counted yet. What was it?", actions));
     }
 
     private void Update()

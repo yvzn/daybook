@@ -37,8 +37,8 @@
             </Setter>
         </Style>
 
-        <!-- Timesheet item id: "#ABC-123" pill. Clicking it edits the title with the id in it, selected.
-             Without an id: "+ #ID", always shown in Doing (that's when time counts), on hover elsewhere, never on done tasks -->
+        <!-- Ticket: "#12345" pill. Clicking it edits the title with the id in it, selected.
+             Without one: "+ ticket", always shown in Doing (that's when time counts), on hover elsewhere, never on done tasks -->
         <Style x:Key="IdPill" TargetType="Button">
             <Setter Property="FontSize" Value="11" />
             <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
@@ -46,7 +46,7 @@
             <Setter Property="Margin" Value="8,0,0,0" />
             <Setter Property="Cursor" Value="Hand" />
             <Setter Property="Focusable" Value="False" />
-            <Setter Property="ToolTip" Value="Timesheet item id. Click to edit" />
+            <Setter Property="ToolTip" Value="Ticket number from the bug tracker, for the timesheet. Click to edit" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
@@ -59,7 +59,7 @@
                             <DataTrigger Binding="{Binding ItemIdText}" Value="">
                                 <Setter TargetName="Pill" Property="Background" Value="Transparent" />
                                 <Setter TargetName="Pill" Property="BorderBrush" Value="{StaticResource BorderSubtleBrush}" />
-                                <Setter TargetName="Label" Property="Text" Value="+ #ID" />
+                                <Setter TargetName="Label" Property="Text" Value="+ ticket" />
                                 <Setter TargetName="Label" Property="Foreground" Value="{StaticResource TextTertiaryBrush}" />
                             </DataTrigger>
                             <Trigger Property="IsMouseOver" Value="True">
@@ -275,7 +275,7 @@
                             <KeyBinding Key="Enter" Command="{Binding AddCommand}" />
                         </TextBox.InputBindings>
                     </TextBox>
-                    <TextBlock Text="Add a task…   e.g. fix login #ABC-123" FontSize="16" Margin="11,0,0,0" VerticalAlignment="Center"
+                    <TextBlock Text="Add a task…   e.g. fix login #12345" FontSize="16" Margin="11,0,0,0" VerticalAlignment="Center"
                                Foreground="{StaticResource TextTertiaryBrush}" IsHitTestVisible="False">
                         <TextBlock.Style>
                             <Style TargetType="TextBlock">

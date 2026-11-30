@@ -273,7 +273,7 @@ public sealed class TimeSheet
             .Aggregate(TimeSpan.Zero, (sum, e) => sum + Clip(e, from, from.AddDays(1)));
     }
 
-    /// <summary>Titles tracked under one key between two days: tells what is behind "No item id".</summary>
+    /// <summary>Titles tracked under one key between two days: tells what is behind "No ticket".</summary>
     public IReadOnlyList<string> TitlesFor(string key, DateOnly first, DateOnly last, DateTime now)
     {
         var from = first.ToDateTime(TimeOnly.MinValue);

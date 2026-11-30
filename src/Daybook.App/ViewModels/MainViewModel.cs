@@ -11,6 +11,8 @@ namespace Daybook.App.ViewModels;
 public partial class MainViewModel : ObservableObject
 {
     private readonly OneOnOneBook _oneOnOneBook;
+    private readonly TimeSheet _time;
+    private readonly IShell _shell;
 
     public ToastViewModel Toast { get; } = new();
     public ClockViewModel Clock { get; }
@@ -34,10 +36,13 @@ public partial class MainViewModel : ObservableObject
     public bool IsTimesheetTab => CurrentPage == Timesheet;
     public bool IsOneOnOneTab => CurrentPage == OneOnOne || CurrentPage == EditObjectives || CurrentPage is SharedEarlierViewModel;
 
-    public MainViewModel(Team team, TaskList tasks, RetroList retro, OneOnOneBook oneOnOne, TimeSheet time)
+    public MainViewModel(Team team, TaskList tasks, RetroList retro, OneOnOneBook oneOnOne, TimeSheet time, IShell shell)
     {
         _oneOnOneBook = oneOnOne;
-        Clock = new ClockViewModel(time, tasks, Toast);
+        _time = time;
+        _shell = shell;
+        Clock = new ClockViewModel(time, tasks, Toast, shell);
+        Clock.DayEnded += (_, _) => AskEndOfDay();
         Catchup = new CatchupViewModel(time, Toast);
         Clock.Returned += (_, _) => Catchup.Refresh();
         Today = new TodayViewModel(tasks, oneOnOne, Clock, Catchup, Toast);
@@ -49,6 +54,29 @@ public partial class MainViewModel : ObservableObject
         OneOnOne = new OneOnOneViewModel(oneOnOne, Toast, () => OpenSemesterReview(oneOnOne.Current), ShowEditObjectives);
         EditObjectives = new EditObjectivesViewModel(oneOnOne, Toast, ShowOneOnOne);
         _currentPage = Today;
+    }
+
+    /// <summary>End of the work day: today's numbers, to catch a forgotten switch while it's fresh.</summary>
+    private void AskEndOfDay()
+    {
+        var today = WorkDays.Today;
+        var reported = _time.Reported(today, DateTime.Now).Where(kv => kv.Value > 0).OrderByDescending(kv => kv.Value).ToList();
+        if (reported.Count == 0) return;
+
+        var summary = string.Join(" · ", reported.Select(kv =>
+            $"{TimesheetViewModel.FormatTenths(kv.Value)} {(kv.Key == TimeSheet.NoItem ? "no ticket" : kv.Key == TimeSheet.MeetingItem ? "meeting" : "#" + kv.Key)}"));
+        _shell.Nudge(new Nudge("day", "Today's timesheet. Looks right?", summary,
+        [
+            new NudgeAction("Looks right", () => { }, IsPrimary: true),
+            new NudgeAction("Open timesheet", OpenTimesheet),
+        ]));
+    }
+
+    /// <summary>From a popup or the tray: the window, on the Timesheet tab.</summary>
+    public void OpenTimesheet()
+    {
+        _shell.ShowApp();
+        ShowTimesheet();
     }
 
     partial void OnCurrentPageChanging(ObservableObject value)

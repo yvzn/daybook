@@ -25,7 +25,8 @@ Five tabs:
   **Continue**. **Later** leaves everything as it is.
 
 **Time tracking**
-- Put the item id in the task title: `fix login #ABC-123`. Rename the task to change it.
+- Put the ticket number from the bug tracker in the task title: `fix login #12345`. It shows as a pill; click the
+  pill (or **+ ticket**) to edit it in the title.
 - **▶ Start** puts the clock on that task. One clock at a time: starting another task moves it. Other tasks stay in
   **Doing**; click **○ Track** on one of them to move the clock there, or click **● 1h05** to pause.
 - The clock is always visible at the right of the tabs. Click it to switch to a task in Doing, to
@@ -35,14 +36,22 @@ Five tabs:
   same task up when the next one starts, the next morning too. Closing Daybook pauses it the same way: it starts
   again with work hours next time Daybook runs.
 - **Screen locked**: the clock pauses. Back within 5 min, the time counts as worked. Longer, or the PC slept: that
-  time is not counted, and the toast offers **Count as meeting**. Time outside work hours never counts.
+  time is not counted, and Daybook asks: **Count as meeting**, count it on the task, or **Not counted**. Time outside
+  work hours never counts.
+- **No keyboard or mouse for 15 min**: same, the clock pauses from your last input and asks when you're back
+  (the main button counts it on the task: reading, thinking).
+- **Every hour on the same thing**, a popup asks **Still on #319550?**: **Yes**, switch to another task in Doing or to
+  Meeting, or **Stop**. Ignored, it means yes. An hour of work time without tracking: **What are you on?**
+- **End of the work day**: a popup shows today's numbers (`0,6 #319550 · 0,4 meeting`) with **Open timesheet**.
+- Popups appear bottom-right, never take the focus from what you're typing, and wait while you present or run
+  something full screen. Questions in Daybook's own toast when its window is in front.
 - **Catch-up**: a banner on Today asks about untracked time, one question at a time:
   - a working day this week or last with nothing tracked: **Day off**, or count it (whole work hours);
   - today's work time before Daybook started (30 min or more): count it, or **Not worked**.
 
   The main button counts it on the best guess (what the clock was last on); **Other…** offers tasks in Doing,
   **Meeting / non work** and items tracked lately; **Later** asks again next time Daybook starts.
-- Started without an id? Add `#ID` to the title later: the time already tracked on that task goes to the item.
+- Started without a ticket? Add `#12345` to the title later: the time already tracked on that task goes to it.
 
 **Timesheet**
 - One row per item, one column per day (Mon–Fri), this week and last week. **Tracked** is the time on the clock,
@@ -56,8 +65,13 @@ Five tabs:
   goes back. A day that doesn't add up turns amber: fix it, or click **OK as is** to say it's on purpose.
 - **+ Add item** adds a row for an item you forgot to track, to type its tenths in.
 - **Copy** puts the week on the clipboard: one row per item, one column per day, tab-separated, numbers in your
-  Windows format (`0,3` in French). **No item id** stands out until those tasks get an `#ID`.
+  Windows format (`0,3` in French). **No ticket** stands out until those tasks get a `#12345`.
 - Data older than 5 weeks is removed automatically.
+
+**Tray**
+- Closing the window keeps Daybook running in the tray, for the clock and its reminders (said once per session).
+  Click the tray icon to open it; right-click for **Timesheet**, **Stop tracking** and **Quit Daybook**.
+- One Daybook at a time: starting it again brings the running one to the front.
 
 **Standup**
 - Click a name to give them the floor; the previous speaker is marked done automatically.

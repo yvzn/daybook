@@ -167,7 +167,7 @@ public partial class TimesheetViewModel(TimeSheet sheet, ToastViewModel toast) :
         {
             Clipboard.SetText(text.ToString().TrimEnd());
             var notes = new List<string>();
-            if (week.Rows.Any(r => r.IsNoId && r.HasTime)) notes.Add("some time has no item id");
+            if (week.Rows.Any(r => r.IsNoId && r.HasTime)) notes.Add("some time has no ticket");
             var off = week.Days.Where(d => d.IsMismatch).Select(d => d.Header).ToList();
             if (off.Count > 0) notes.Add($"{string.Join(", ", off)} doesn't add up");
             toast.Show(notes.Count == 0 ? "Copied" : $"Copied, but {string.Join("; ", notes)}");
@@ -215,7 +215,7 @@ public sealed partial class WeekViewModel : ObservableObject
         Title = $"{name} · {monday.ToString("d MMM", CultureInfo.InvariantCulture)} – {dates[^1].ToString("d MMM", CultureInfo.InvariantCulture)}";
         Days = [.. dates.Select((d, i) => new DayColumnViewModel(owner, d, sheet.Day(d), tracked[i], reported[i]))];
 
-        // Most time first; "Meeting / non work" always there, near the end; "No item id" last, to be fixed.
+        // Most time first; "Meeting / non work" always there, near the end; "No ticket" last, to be fixed.
         var keys = tracked.SelectMany(t => t.Keys).Concat(reported.SelectMany(r => r.Keys)).Concat(owner.Added(monday))
             .Append(TimeSheet.MeetingItem).Distinct()
             .OrderBy(k => k == TimeSheet.NoItem ? 2 : k == TimeSheet.MeetingItem ? 1 : 0)
@@ -303,8 +303,8 @@ public sealed class ItemRowViewModel(string key, string? titles, IReadOnlyList<C
     public string Key => key;
     public bool IsNoId => key == TimeSheet.NoItem;
     public bool IsMeeting => key == TimeSheet.MeetingItem;
-    public string Label => IsNoId ? "No item id" : key;
-    public string ToolTip => IsNoId ? $"Add #ID to these tasks' titles:\n{titles}" : key;
+    public string Label => IsNoId ? "No ticket" : key;
+    public string ToolTip => IsNoId ? $"Add the ticket (#12345) to these tasks' titles:\n{titles}" : key;
     public IReadOnlyList<CellViewModel> Cells => cells;
     public bool HasTime => cells.Any(c => c.Tenths > 0);
     public string WeekText => HasTime ? TimesheetViewModel.FormatTenths(cells.Sum(c => c.Tenths)) : "";

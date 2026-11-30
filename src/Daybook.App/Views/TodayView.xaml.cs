@@ -42,7 +42,7 @@ public partial class TodayView : UserControl
         var box = (TextBox)sender;
         var task = (DayTask)box.DataContext;
         var title = box.Text.Trim();
-        if (title.EndsWith('#')) title = title[..^1].TrimEnd(); // "+ #ID" clicked, no id typed
+        if (title.EndsWith('#')) title = title[..^1].TrimEnd(); // "+ ticket" clicked, no number typed
 
         // Esc, or empty: quietly keep the old title (delete is the ✕).
         if (box.Tag is Cancelled || title.Length == 0) box.Tag = null;
