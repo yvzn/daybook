@@ -73,6 +73,13 @@ public partial class TodayViewModel : ObservableObject
     [ObservableProperty]
     private string _newTitle = "";
 
+    /// <summary>Opened from a popup's "New task…": the next task added goes to Doing and takes the clock.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AddHint))]
+    private bool _tracksNext;
+
+    public string AddHint => TracksNext ? "What are you on? Enter starts it   e.g. fix login #12345" : "Add a task…   e.g. fix login #12345";
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsCheckupOpen), nameof(ShowBanner), nameof(ShowList))]
     private CheckupViewModel? _checkup;
@@ -100,8 +107,14 @@ public partial class TodayViewModel : ObservableObject
         if (title.Length == 0) return;
 
         // Shared by default: most of the day's work is standup material; 📣 off is for private tasks.
-        List.Items.Add(new DayTask(title) { IsShared = true });
+        var task = new DayTask(title) { IsShared = true };
+        List.Items.Add(task);
         NewTitle = "";
+
+        if (!TracksNext) return;
+        TracksNext = false;
+        task.Status = DayTaskStatus.Doing;
+        Clock.TrackNew(task);
     }
 
     /// <summary>Starting a task puts the clock on it.</summary>

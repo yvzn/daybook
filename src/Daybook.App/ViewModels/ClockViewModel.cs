@@ -42,6 +42,10 @@ public partial class ClockViewModel : ObservableObject
     private Locked? _idle;
     private DateTime _confirmedAt = DateTime.Now;
     private DateTime? _notTrackingSince;
+    private DateTime? _askedAt;
+
+    /// <summary>"+ New task…" from "What are you on?": the untracked time since then goes on the task once added.</summary>
+    private DateTime? _newTaskSince;
 
     /// <summary>Screen locked at <see cref="At"/>; <see cref="Was"/> is what the clock was on (null: it wasn't running).</summary>
     private sealed record Locked(DateTime At, ResumeInfo? Was, DayTask? Task);
@@ -65,6 +69,40 @@ public partial class ClockViewModel : ObservableObject
 
     /// <summary>The last work block of the day just ended: time for a look at today's numbers.</summary>
     public event EventHandler? DayEnded;
+
+    /// <summary>"New task…" in a popup: open the window to type it; it starts and takes the clock once added.</summary>
+    public event EventHandler? NewTaskAsked;
+
+    private void AskNewTask(DateTime? since = null)
+    {
+        _newTaskSince = since;
+        NewTaskAsked?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>The task typed after "New task…": the clock goes on it, with the untracked time the popup asked about.</summary>
+    public void TrackNew(DayTask task)
+    {
+        Track(task);
+        if (_newTaskSince is { } since) CountSince(since, task.ItemId, task.Title);
+        _newTaskSince = null;
+    }
+
+    /// <summary>
+    /// Counts today's untracked work time from <paramref name="since"/> to now on an item. Only the gaps: time counted
+    /// meanwhile (after a lock, say) stays as it is.
+    /// </summary>
+    private void CountSince(DateTime since, string? item, string title)
+    {
+        var now = DateTime.Now;
+        var added = _sheet.Untracked(DateOnly.FromDateTime(now), now, now)
+            .Select(g => (From: g.From < since ? since : g.From, g.To)).Where(g => g.To > g.From)
+            .SelectMany(g => _sheet.AddTime(item, title, g.From, g.To)).ToList();
+        if (added.Count == 0) return;
+
+        var total = added.Aggregate(TimeSpan.Zero, (sum, e) => sum + (e.End - e.Start));
+        _toast.Show($"{TimeSheet.Format(total)} since {since:H:mm} counted on {(item is null ? ItemIds.Strip(title) : item == TimeSheet.MeetingItem ? "meeting" : "#" + item)}",
+            () => _sheet.RemoveEntries(added));
+    }
 
     public bool IsRunning => _sheet.Running is not null;
 
@@ -156,6 +194,7 @@ public partial class ClockViewModel : ObservableObject
     {
         _confirmedAt = DateTime.Now;
         _notTrackingSince = null;
+        _askedAt = null;
         _shell.Dismiss(ReminderKind);
     }
 
@@ -236,7 +275,7 @@ public partial class ClockViewModel : ObservableObject
     {
         if (_sheet.Running is { } running)
         {
-            _notTrackingSince = null;
+            _notTrackingSince = _askedAt = null;
             if (now - _confirmedAt < AskEvery) return;
             _confirmedAt = now;
             AskStillOn(running);
@@ -245,13 +284,14 @@ public partial class ClockViewModel : ObservableObject
 
         if (_sheet.BlockAt(now) is null)
         {
-            _notTrackingSince = null;
+            _notTrackingSince = _askedAt = null;
             return;
         }
+        // Asked every hour; the answer covers all the untracked time since it began, not just the last hour.
         _notTrackingSince ??= now;
-        if (now - _notTrackingSince < AskEvery) return;
-        _notTrackingSince = now;
-        AskWhatNow();
+        if (now - (_askedAt ?? _notTrackingSince) < AskEvery) return;
+        _askedAt = now;
+        AskWhatNow(_notTrackingSince.Value);
     }
 
     private void AskStillOn(RunningClock running)
@@ -259,19 +299,30 @@ public partial class ClockViewModel : ObservableObject
         var actions = new List<NudgeAction> { new("Yes", Confirmed, IsPrimary: true) };
         actions.AddRange(Doing.Where(t => t != _task).Take(3).Select(t => new NudgeAction($"→ {Short(t)}", () => Track(t))));
         if (running.Item != TimeSheet.MeetingItem) actions.Add(new NudgeAction("→ Meeting", TrackMeeting));
+        actions.Add(new NudgeAction("→ New task…", () => AskNewTask()));
         actions.Add(new NudgeAction("Stop", Stop));
 
-        _shell.Nudge(new Nudge(ReminderKind, $"Still on {Label}?",
+        _shell.Nudge(new Nudge(ReminderKind, $"Still on {(running.Item is { } id && id != TimeSheet.MeetingItem ? "#" + id : Label)}?",
             $"{(running.Item is null ? "" : ItemIds.Strip(running.Title) + " · ")}{ElapsedText} today",
             actions, TimeSpan.FromSeconds(30), Confirmed));
     }
 
-    private void AskWhatNow()
+    /// <summary>Whatever is picked takes the clock and the untracked time since <paramref name="since"/>; ✕ counts nothing.</summary>
+    private void AskWhatNow(DateTime since)
     {
-        var actions = Doing.Take(3).Select(t => new NudgeAction(Short(t), () => Track(t))).ToList();
-        actions.Add(new NudgeAction("Meeting", TrackMeeting));
-        actions.Add(new NudgeAction("Not now", () => { }));
-        _shell.Nudge(new Nudge(ReminderKind, "Not tracking. What are you on?", null, actions, TimeSpan.FromSeconds(30)));
+        var actions = Doing.Take(3).Select(t => new NudgeAction(Short(t), () =>
+        {
+            Track(t);
+            CountSince(since, t.ItemId, t.Title);
+        })).ToList();
+        actions.Add(new NudgeAction("Meeting", () =>
+        {
+            TrackMeeting();
+            CountSince(since, TimeSheet.MeetingItem, TimeSheet.MeetingItem);
+        }));
+        actions.Add(new NudgeAction("+ New task…", () => AskNewTask(since)));
+        _shell.Nudge(new Nudge(ReminderKind, $"Not tracking since {since:H:mm}. What are you on?",
+            "Your pick counts from then", actions, TimeSpan.FromSeconds(30)));
     }
 
     private static string Short(DayTask task) => task.ItemId is { } id ? $"#{id}" : ItemIds.Strip(task.Title);

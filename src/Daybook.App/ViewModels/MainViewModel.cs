@@ -43,6 +43,7 @@ public partial class MainViewModel : ObservableObject
         _shell = shell;
         Clock = new ClockViewModel(time, tasks, Toast, shell);
         Clock.DayEnded += (_, _) => AskEndOfDay();
+        Clock.NewTaskAsked += (_, _) => OpenNewTask();
         Catchup = new CatchupViewModel(time, Toast);
         Clock.Returned += (_, _) => Catchup.Refresh();
         Today = new TodayViewModel(tasks, oneOnOne, Clock, Catchup, Toast);
@@ -77,6 +78,14 @@ public partial class MainViewModel : ObservableObject
     {
         _shell.ShowApp();
         ShowTimesheet();
+    }
+
+    /// <summary>From a popup: the window, on Today, add box focused; the next task added starts and takes the clock.</summary>
+    private void OpenNewTask()
+    {
+        _shell.ShowApp();
+        ShowToday();
+        Today.TracksNext = true;
     }
 
     partial void OnCurrentPageChanging(ObservableObject value)

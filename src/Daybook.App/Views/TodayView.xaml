@@ -270,12 +270,13 @@
                 <Grid>
                     <TextBox x:Name="AddBox" Text="{Binding NewTitle, UpdateSourceTrigger=PropertyChanged}"
                              FontSize="16" Padding="8,7" VerticalContentAlignment="Center"
-                             ToolTip="{StaticResource Hint.EnterToAdd}">
+                             ToolTip="{StaticResource Hint.EnterToAdd}"
+                             PreviewKeyDown="AddBox_PreviewKeyDown" LostKeyboardFocus="AddBox_LostKeyboardFocus">
                         <TextBox.InputBindings>
                             <KeyBinding Key="Enter" Command="{Binding AddCommand}" />
                         </TextBox.InputBindings>
                     </TextBox>
-                    <TextBlock Text="Add a task…   e.g. fix login #12345" FontSize="16" Margin="11,0,0,0" VerticalAlignment="Center"
+                    <TextBlock Text="{Binding AddHint}" FontSize="16" Margin="11,0,0,0" VerticalAlignment="Center"
                                Foreground="{StaticResource TextTertiaryBrush}" IsHitTestVisible="False">
                         <TextBlock.Style>
                             <Style TargetType="TextBlock">

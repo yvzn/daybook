@@ -13,6 +13,32 @@ public partial class TodayView : UserControl
     {
         InitializeComponent();
         Loaded += (_, _) => AddBox.Focus();
+        DataContextChanged += (_, e) =>
+        {
+            if (e.OldValue is TodayViewModel old) old.PropertyChanged -= OnViewModelChanged;
+            if (e.NewValue is TodayViewModel vm) vm.PropertyChanged += OnViewModelChanged;
+        };
+    }
+
+    // "New task…" from a popup: the window was just brought to the front; type right away.
+    private void OnViewModelChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(TodayViewModel.TracksNext) && ((TodayViewModel)sender!).TracksNext)
+            Dispatcher.BeginInvoke(() => AddBox.Focus(), System.Windows.Threading.DispatcherPriority.Input);
+    }
+
+    // Esc, or leaving the add box empty, drops "the next task added takes the clock".
+    private void AddBox_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Escape || DataContext is not TodayViewModel { TracksNext: true } vm) return;
+        vm.TracksNext = false;
+        vm.NewTitle = "";
+        e.Handled = true;
+    }
+
+    private void AddBox_LostKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e)
+    {
+        if (DataContext is TodayViewModel { TracksNext: true } vm && AddBox.Text.Length == 0 && e.NewFocus is not null) vm.TracksNext = false;
     }
 
     // Inline rename. The row shows the title without its id (the pill shows it); editing shows the whole title,
@@ -20,8 +46,9 @@ public partial class TodayView : UserControl
     private void Title_GotKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e)
     {
         var box = (TextBox)sender;
+        if (box.DataContext is not DayTask task) return;
         var caret = box.CaretIndex;
-        box.Text = ((DayTask)box.DataContext).Title;
+        box.Text = task.Title;
         box.CaretIndex = Math.Min(caret, box.Text.Length);
     }
 
@@ -40,7 +67,8 @@ public partial class TodayView : UserControl
     private void Title_LostKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e)
     {
         var box = (TextBox)sender;
-        var task = (DayTask)box.DataContext;
+        // The row may already be gone (deleted / list refreshed): WPF then sets DataContext to DisconnectedItem.
+        if (box.DataContext is not DayTask task) return;
         var title = box.Text.Trim();
         if (title.EndsWith('#')) title = title[..^1].TrimEnd(); // "+ ticket" clicked, no number typed
 

@@ -41,7 +41,11 @@ Five tabs:
 - **No keyboard or mouse for 15 min**: same, the clock pauses from your last input and asks when you're back
   (the main button counts it on the task: reading, thinking).
 - **Every hour on the same thing**, a popup asks **Still on #319550?**: **Yes**, switch to another task in Doing or to
-  Meeting, or **Stop**. Ignored, it means yes. An hour of work time without tracking: **What are you on?**
+  Meeting, **New task…**, or **Stop**. Ignored, it means yes. An hour of work time without tracking: **Not tracking since
+  14:00. What are you on?** Your pick takes the clock and the untracked time since then (only the gaps, with an undo);
+  ✕ counts nothing.
+- **New task…** in either popup opens Daybook on Today with the add box ready (hint *What are you on?*): the task you
+  add goes to Doing and takes the clock (and, from *What are you on?*, the untracked time). Esc, or leaving the box empty, adds normally again.
 - **End of the work day**: a popup shows today's numbers (`0,6 #319550 · 0,4 meeting`) with **Open timesheet**.
 - Popups appear bottom-right, never take the focus from what you're typing, and wait while you present or run
   something full screen. Questions in Daybook's own toast when its window is in front.
