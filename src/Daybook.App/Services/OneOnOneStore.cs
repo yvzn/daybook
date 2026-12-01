@@ -48,7 +48,8 @@ public sealed class OneOnOneStore
         }
         catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException)
         {
-            // Corrupt or unreadable file: start empty rather than crash.
+            // Corrupt or unreadable file: set it aside and start empty rather than crash.
+            SafeFile.Quarantine(FilePath, e);
         }
 
         _book = book;
@@ -129,8 +130,7 @@ public sealed class OneOnOneStore
             _book.Issues.Select(i => new IssueData(i.Text, i.AddedOn, i.IsTicked, i.TimesRaised)).ToList(),
             _book.Meetings.ToList(),
             _book.IsInCall);
-        Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
-        File.WriteAllText(FilePath, JsonSerializer.Serialize(data, JsonOptions));
+        SafeFile.WriteAtomic(FilePath, JsonSerializer.Serialize(data, JsonOptions));
     }
 
     private static SemesterData ToData(Semester s) =>

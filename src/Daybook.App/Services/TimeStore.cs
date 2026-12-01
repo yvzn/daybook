@@ -45,7 +45,8 @@ public sealed class TimeStore
         }
         catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException)
         {
-            // Corrupt or unreadable file: start empty rather than crash.
+            // Corrupt or unreadable file: set it aside and start empty rather than crash.
+            SafeFile.Quarantine(FilePath, e);
         }
 
         sheet.Changed += (_, _) => ScheduleSave();
@@ -76,8 +77,7 @@ public sealed class TimeStore
             running,
             _sheet.WorkHours.Select(b => $"{b.Start:HH\\:mm}-{b.End:HH\\:mm}").ToList(),
             _sheet.Resume is { } resume ? new ResumeData(resume.Item, resume.Title) : null);
-        Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
-        File.WriteAllText(FilePath, JsonSerializer.Serialize(data, JsonOptions));
+        SafeFile.WriteAtomic(FilePath, JsonSerializer.Serialize(data, JsonOptions));
     }
 
     // "09:00-12:00"

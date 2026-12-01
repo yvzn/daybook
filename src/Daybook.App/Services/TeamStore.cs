@@ -54,7 +54,8 @@ public sealed class TeamStore
         catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException
                                       or InvalidOperationException or FormatException)
         {
-            // Corrupt or unreadable file: start with an empty team rather than crash.
+            // Corrupt or unreadable file: set it aside and start with an empty team rather than crash.
+            SafeFile.Quarantine(FilePath, e);
         }
 
         Watch(team);
@@ -95,8 +96,7 @@ public sealed class TeamStore
         if (_team is null) return;
 
         var data = new TeamData(_team.MeetingMinutes, _team.Members.Select(m => new MemberData(m.Name, m.OffUntil)).ToList());
-        Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
-        File.WriteAllText(FilePath, JsonSerializer.Serialize(data, JsonOptions));
+        SafeFile.WriteAtomic(FilePath, JsonSerializer.Serialize(data, JsonOptions));
     }
 
     private sealed record TeamData(int MeetingMinutes, List<MemberData> Members);

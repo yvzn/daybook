@@ -41,7 +41,8 @@ public sealed class RetroStore
         }
         catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException)
         {
-            // Corrupt or unreadable file: start with an empty board rather than crash.
+            // Corrupt or unreadable file: set it aside and start with an empty board rather than crash.
+            SafeFile.Quarantine(FilePath, e);
         }
 
         list.Items.CollectionChanged += OnItemsChanged;
@@ -76,8 +77,7 @@ public sealed class RetroStore
         if (_list is null) return;
 
         var data = new RetroData(_list.Items.Select(i => new ItemData(i.Text, i.Kind, i.AddedOn, i.IsDiscussed)).ToList());
-        Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
-        File.WriteAllText(FilePath, JsonSerializer.Serialize(data, JsonOptions));
+        SafeFile.WriteAtomic(FilePath, JsonSerializer.Serialize(data, JsonOptions));
     }
 
     private sealed record RetroData(List<ItemData>? Items);

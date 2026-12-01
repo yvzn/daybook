@@ -31,6 +31,7 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        RegisterCrashLogging();
 
         _instance = new Mutex(true, InstanceName, out var isFirst);
         _showSignal = new EventWaitHandle(false, EventResetMode.AutoReset, InstanceName + ".Show");
@@ -51,6 +52,17 @@ public partial class App : Application
         _shell.Attach(_window);
         CreateTray();
         _window.Show();
+    }
+
+    // Leaves a trace in %AppData%\Daybook\crash.log. Handlers only log: the crash itself still happens.
+    private static void RegisterCrashLogging()
+    {
+        AppDomain.CurrentDomain.UnhandledException += (_, e) =>
+            CrashLog.Write(e.IsTerminating ? "Fatal (AppDomain)" : "Unhandled (AppDomain)", e.ExceptionObject as Exception);
+        TaskScheduler.UnobservedTaskException += (_, e) =>
+            CrashLog.Write("Unobserved task exception", e.Exception);
+        Current.DispatcherUnhandledException += (_, e) =>
+            CrashLog.Write("Fatal (UI thread)", e.Exception);
     }
 
     // ✕ hides: the clock and its reminders keep going. Said once per session, since it surprises.

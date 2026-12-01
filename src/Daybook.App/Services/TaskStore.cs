@@ -45,7 +45,8 @@ public sealed class TaskStore
         }
         catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException)
         {
-            // Corrupt or unreadable file: start with an empty list rather than crash.
+            // Corrupt or unreadable file: set it aside and start with an empty list rather than crash.
+            SafeFile.Quarantine(FilePath, e);
         }
 
         // Nothing to review yet: no check-up today.
@@ -93,8 +94,7 @@ public sealed class TaskStore
             _list.YesterdayFor,
             [.. _list.Yesterday],
             _list.Items.Select(t => new TaskData(t.Title, t.Status, t.IsShared, t.DoneOn)).ToList());
-        Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
-        File.WriteAllText(FilePath, JsonSerializer.Serialize(data, JsonOptions));
+        SafeFile.WriteAtomic(FilePath, JsonSerializer.Serialize(data, JsonOptions));
     }
 
     private sealed record TaskListData(DateOnly? LastCheckup, DateOnly? YesterdayFor, List<string>? Yesterday, List<TaskData>? Tasks);
