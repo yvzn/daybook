@@ -25,7 +25,8 @@
                                 <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}" Focusable="False"
                                               HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Hidden" />
                                 <TextBlock x:Name="Hint" Text="{TemplateBinding Tag}" Margin="{TemplateBinding Padding}"
-                                           HorizontalAlignment="Center" FontSize="12"
+                                           HorizontalAlignment="Center" VerticalAlignment="Top"
+                                           FontSize="{TemplateBinding FontSize}" FontFamily="{TemplateBinding FontFamily}"
                                            Foreground="{StaticResource TextTertiaryBrush}" IsHitTestVisible="False" Visibility="Collapsed" />
                             </Grid>
                         </Border>
