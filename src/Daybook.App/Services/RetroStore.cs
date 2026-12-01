@@ -13,7 +13,7 @@ namespace Daybook.App.Services;
 /// </summary>
 public sealed class RetroStore
 {
-    private static readonly string FilePath = Path.Combine(
+    public static readonly string FilePath = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Daybook", "retro.json");
 
     private static readonly JsonSerializerOptions JsonOptions = new()

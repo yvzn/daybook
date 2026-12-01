@@ -46,6 +46,14 @@ public partial class App : Application
         _showWait = ThreadPool.RegisterWaitForSingleObject(_showSignal, (_, _) => Dispatcher.BeginInvoke(_shell.ShowApp), null, -1, false);
 
         ShutdownMode = ShutdownMode.OnExplicitShutdown;
+
+        // Damaged data file: offer the backup before anything loads (or reads, or overwrites) it.
+        if (!SafeFile.Preflight([TeamStore.FilePath, TaskStore.FilePath, RetroStore.FilePath, OneOnOneStore.FilePath, TimeStore.FilePath]))
+        {
+            Shutdown();
+            return;
+        }
+
         _main = new MainViewModel(_teamStore.Load(), _taskStore.Load(), _retroStore.Load(), _oneOnOneStore.Load(), _timeStore.Load(), _shell);
         _window = new MainWindow { DataContext = _main };
         _window.Closing += OnWindowClosing;
