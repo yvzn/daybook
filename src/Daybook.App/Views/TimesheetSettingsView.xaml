@@ -1,0 +1,64 @@
+<UserControl x:Class="Daybook.App.Views.TimesheetSettingsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:vm="clr-namespace:Daybook.App.ViewModels"
+             mc:Ignorable="d" d:DataContext="{d:DesignInstance vm:TimesheetSettingsViewModel}">
+    <UserControl.Resources>
+        <!-- One setting: label, field, one line of help. Enter or clicking away saves, Esc cancels -->
+        <Style x:Key="Field" TargetType="TextBox">
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="Padding" Value="6,4" />
+            <Setter Property="Margin" Value="0,6,0,0" />
+            <Setter Property="MaxWidth" Value="520" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+        </Style>
+        <Style x:Key="Help" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="MaxWidth" Value="520" />
+            <Setter Property="HorizontalAlignment" Value="Left" />
+            <Setter Property="Margin" Value="2,6,0,0" />
+        </Style>
+        <Style x:Key="Label" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+        </Style>
+    </UserControl.Resources>
+
+    <Grid Margin="24,20,24,20">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <DockPanel>
+            <Button DockPanel.Dock="Left" Command="{Binding BackCommand}" Style="{StaticResource LinkButton}" Margin="-6,0,0,0">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Style="{StaticResource IconGlyph}" Text="{StaticResource Icon.Back}" />
+                    <TextBlock Text="Back to timesheet" />
+                </StackPanel>
+            </Button>
+            <TextBlock Text="Timesheet settings" Style="{StaticResource PageTitle}" HorizontalAlignment="Right" />
+        </DockPanel>
+
+        <StackPanel Grid.Row="1" Margin="0,24,0,0" HorizontalAlignment="Left" Width="520">
+            <TextBlock Text="Work hours" Style="{StaticResource Label}" />
+            <TextBox x:Name="WorkHoursBox" Style="{StaticResource Field}"
+                     Text="{Binding WorkHoursText, UpdateSourceTrigger=Explicit}"
+                     KeyDown="Field_KeyDown" LostKeyboardFocus="Field_LostKeyboardFocus" />
+            <TextBlock Style="{StaticResource Help}"
+                       Text="The clock runs by itself in these hours, Mon–Fri: it pauses when a block ends and picks the task up when the next one starts. E.g. 9-12, 14-18 or 8h30-12h, 13h30-17h." />
+
+            <TextBlock Text="Ticket link" Style="{StaticResource Label}" Margin="0,28,0,0" />
+            <TextBox Style="{StaticResource Field}"
+                     Text="{Binding TicketUrlText, UpdateSourceTrigger=Explicit}"
+                     KeyDown="Field_KeyDown" LostKeyboardFocus="Field_LostKeyboardFocus" />
+            <TextBlock Style="{StaticResource Help}"
+                       Text="Your bug tracker's address for one ticket, with {0} where the id goes, e.g. https://jira.example.com/browse/{0}. Ticket ids in the timesheet then open their ticket. Leave empty for plain ids." />
+        </StackPanel>
+    </Grid>
+</UserControl>

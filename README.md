@@ -62,12 +62,13 @@ Five tabs:
   **Reported** is what goes in the timesheet: tracked time split proportionally so that each day adds up to exactly
   **1.0** (1h, 30 min, 30 min, 3h → 0.2, 0.1, 0.1, 0.6). Rounding uses the largest remainder, so the day never ends
   up at 0.9 or 1.1. An item with too little time to earn a tenth shows a faded **<0.1**.
-- **Work hours** at the top right: click to change them, e.g. `9-12, 14-18` or `8h30-12h, 13h30-17h`.
+- **Work hours** show at the top right. **⚙ Settings** changes them, e.g. `9-12, 14-18` or `8h30-12h, 13h30-17h`,
+  and the ticket link (below).
 - Click a day's type to switch between **Full day** (1.0), **Half day** (0.5) and **Off** (0).
 - Click a number to change it, hover a cell and click **−** / **+**, or press **↑** / **↓** in it: steps of 0.1,
   saved at once. The day then keeps your numbers instead of following tracked time; **↺ Reset**
   goes back. A day that doesn't add up turns amber: fix it, or click **OK as is** to say it's on purpose.
-- Hover a ticket id to see the tasks tracked on it lately. Set **Ticket link** at the top to your bug tracker's
+- Hover a ticket id to see the tasks tracked on it lately. Set **Ticket link** in **⚙ Settings** to your bug tracker's
   address with `{0}` for the id (e.g. `https://jira.example.com/browse/{0}`): ticket ids then open their ticket.
 - **+ Add item** adds a row for an item you forgot to track, to type its tenths in.
 - **Copy** puts the week on the clipboard: one row per item, one column per day, tab-separated, numbers in your

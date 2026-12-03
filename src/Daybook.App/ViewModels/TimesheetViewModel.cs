@@ -12,7 +12,7 @@ namespace Daybook.App.ViewModels;
 /// This week and last week, one row per item and one column per day, in tenths of a day ("Reported"),
 /// ready to copy into the company timesheet. Refreshed when the tab opens.
 /// </summary>
-public partial class TimesheetViewModel(TimeSheet sheet, ToastViewModel toast) : ObservableObject
+public partial class TimesheetViewModel(TimeSheet sheet, ToastViewModel toast, Action showSettings) : ObservableObject
 {
     // Rows added by hand ("+ Add item"), per week, until something is typed in them.
     private readonly Dictionary<DateOnly, HashSet<string>> _added = [];
@@ -23,49 +23,12 @@ public partial class TimesheetViewModel(TimeSheet sheet, ToastViewModel toast) :
     internal TimeSheet Sheet => sheet;
     internal ToastViewModel Toast => toast;
 
-    /// <summary>"9:00–12:00, 14:00–18:00": when the clock runs by itself. Typing "9-12, 14-18" is enough.</summary>
-    public string WorkHoursText
-    {
-        get => FormatHours(sheet.WorkHours);
-        set
-        {
-            if (ParseHours(value) is { } blocks)
-            {
-                var before = sheet.WorkHours.ToList();
-                sheet.SetWorkHours(blocks);
-                if (!before.SequenceEqual(blocks))
-                    toast.Show($"Work hours: {FormatHours(blocks)}", () => { sheet.SetWorkHours(before); OnPropertyChanged(nameof(WorkHoursText)); });
-            }
-            else
-            {
-                toast.Show("Use e.g. 9-12, 14-18");
-            }
-            OnPropertyChanged(nameof(WorkHoursText));
-        }
-    }
+    /// <summary>"9:00–12:00, 14:00–18:00" under the title: why the clock paused, without editing it here.</summary>
+    public string WorkHoursSummary => $"Work hours {FormatHours(sheet.WorkHours)}";
 
-    /// <summary>Bug tracker link with {0} for the ticket id: ticket ids in the sheet open it when set. Empty to stop.</summary>
-    public string TicketUrlText
-    {
-        get => sheet.TicketUrl ?? "";
-        set
-        {
-            var before = sheet.TicketUrl;
-            var text = string.IsNullOrWhiteSpace(value) ? null : value.Trim();
-            if (text is not null && TimeSheet.TicketLink(text, "123") is null)
-            {
-                toast.Show("Use a web address, e.g. https://jira.example.com/browse/{0}");
-            }
-            else if (text != before)
-            {
-                sheet.TicketUrl = text;
-                Refresh();
-                toast.Show(text is null ? "Ticket ids are plain text again" : "Click a ticket id to open it",
-                    () => { sheet.TicketUrl = before; OnPropertyChanged(nameof(TicketUrlText)); Refresh(); });
-            }
-            OnPropertyChanged(nameof(TicketUrlText));
-        }
-    }
+    /// <summary>Work hours and ticket link: set once, edited on their own page.</summary>
+    [RelayCommand]
+    private void ShowSettings() => showSettings();
 
     internal void OpenTicket(Uri link)
     {
@@ -113,6 +76,7 @@ public partial class TimesheetViewModel(TimeSheet sheet, ToastViewModel toast) :
         var today = WorkDays.Today;
         var monday = today.AddDays(-(((int)today.DayOfWeek + 6) % 7));
         Weeks = [new WeekViewModel(this, monday, "This week"), new WeekViewModel(this, monday.AddDays(-7), "Last week")];
+        OnPropertyChanged(nameof(WorkHoursSummary));
     }
 
     internal IReadOnlySet<string> Added(DateOnly monday) => _added.TryGetValue(monday, out var keys) ? keys : [];
@@ -357,7 +321,7 @@ public sealed partial class ItemRowViewModel(TimesheetViewModel owner, string ke
             if (IsMeeting) return key;
             var lines = new List<string> { $"#{key}" };
             lines.AddRange(titles.Select(t => $"• {t}"));
-            if (link is not null) lines.Add($"Click to open {link.Host}");
+            lines.Add(link is not null ? $"Click to open {link.Host}" : "Set a ticket link in ⚙ Settings to open tickets from here");
             return string.Join("\n", lines);
         }
     }

@@ -5,7 +5,7 @@ using Daybook.App.Models;
 namespace Daybook.App.ViewModels;
 
 /// <summary>
-/// Navigation: Today | Standup | Retro | 1:1 | Timesheet tabs, and the clock in the tab bar. Edit team is a page under Standup; Semester review and
+/// Navigation: Today | Standup | Retro | 1:1 | Timesheet tabs, and the clock in the tab bar. Edit team is a page under Standup, Settings under Timesheet; Semester review and
 /// Objectives are pages under 1:1.
 /// </summary>
 public partial class MainViewModel : ObservableObject
@@ -19,6 +19,7 @@ public partial class MainViewModel : ObservableObject
     public CatchupViewModel Catchup { get; }
     public TodayViewModel Today { get; }
     public TimesheetViewModel Timesheet { get; }
+    public TimesheetSettingsViewModel TimesheetSettings { get; }
     public StandupNotesViewModel Notes { get; }
     public StandupViewModel Standup { get; }
     public EditTeamViewModel EditTeam { get; }
@@ -33,7 +34,7 @@ public partial class MainViewModel : ObservableObject
     public bool IsTodayTab => CurrentPage == Today;
     public bool IsStandupTab => CurrentPage == Standup || CurrentPage == EditTeam;
     public bool IsRetroTab => CurrentPage == Retro;
-    public bool IsTimesheetTab => CurrentPage == Timesheet;
+    public bool IsTimesheetTab => CurrentPage == Timesheet || CurrentPage == TimesheetSettings;
     public bool IsOneOnOneTab => CurrentPage == OneOnOne || CurrentPage == EditObjectives || CurrentPage is SharedEarlierViewModel;
 
     public MainViewModel(Team team, TaskList tasks, RetroList retro, OneOnOneBook oneOnOne, TimeSheet time, IShell shell)
@@ -47,7 +48,8 @@ public partial class MainViewModel : ObservableObject
         Catchup = new CatchupViewModel(time, Toast);
         Clock.Returned += (_, _) => Catchup.Refresh();
         Today = new TodayViewModel(tasks, oneOnOne, Clock, Catchup, Toast);
-        Timesheet = new TimesheetViewModel(time, Toast);
+        Timesheet = new TimesheetViewModel(time, Toast, ShowTimesheetSettings);
+        TimesheetSettings = new TimesheetSettingsViewModel(time, Toast, changed: () => Timesheet.Refresh(), back: ShowTimesheet);
         Notes = new StandupNotesViewModel(tasks, Toast);
         Standup = new StandupViewModel(team, Notes, Toast, () => CurrentPage = EditTeam!);
         EditTeam = new EditTeamViewModel(team, Toast, ShowStandup);
@@ -138,6 +140,12 @@ public partial class MainViewModel : ObservableObject
     {
         Timesheet.Refresh();
         CurrentPage = Timesheet;
+    }
+
+    private void ShowTimesheetSettings()
+    {
+        TimesheetSettings.Refresh();
+        CurrentPage = TimesheetSettings;
     }
 
     [RelayCommand]

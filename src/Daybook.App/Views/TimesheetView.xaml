@@ -87,24 +87,19 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
+        <!-- Work hours stay in sight (they explain why the clock paused); changing them and the ticket link is in Settings -->
         <DockPanel>
-            <!-- Work hours: the clock pauses when a block ends and picks the task up when the next one starts -->
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                <TextBlock Text="Work hours" FontSize="14" VerticalAlignment="Center" Margin="0,0,8,0"
-                           Foreground="{StaticResource TextSecondaryBrush}" />
-                <TextBox Style="{StaticResource InlineEdit}" FontSize="14" MinWidth="80"
-                         Text="{Binding WorkHoursText, UpdateSourceTrigger=Explicit}"
-                         ToolTip="When the clock runs by itself, Mon–Fri. E.g. 9-12, 14-18. Press Enter ↵ to save"
-                         KeyDown="Cell_KeyDown" LostKeyboardFocus="Cell_LostKeyboardFocus" />
-            </StackPanel>
-            <!-- Bug tracker link: empty, reads "+ Ticket link"; set, ticket ids open their ticket -->
-            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,24,0">
-                <TextBlock Text="Ticket link" FontSize="14" VerticalAlignment="Center" Margin="0,0,8,0"
-                           Foreground="{StaticResource TextSecondaryBrush}" />
-                <TextBox Style="{StaticResource AddLine}" Tag="+ Add" MinWidth="60" MaxWidth="320"
-                         Text="{Binding TicketUrlText, UpdateSourceTrigger=Explicit}"
-                         ToolTip="Opens a ticket when you click its id. {0} is the id, e.g. https://jira.example.com/browse/{0}. Press Enter ↵ to save"
-                         KeyDown="Cell_KeyDown" LostKeyboardFocus="Cell_LostKeyboardFocus" />
+                <TextBlock Text="{Binding WorkHoursSummary}" FontSize="13" VerticalAlignment="Center" Margin="0,0,12,0"
+                           Foreground="{StaticResource TextTertiaryBrush}"
+                           ToolTip="The clock runs by itself in these hours, Mon–Fri" />
+                <Button Command="{Binding ShowSettingsCommand}" Style="{StaticResource LinkButton}"
+                        ToolTip="Work hours and ticket link">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource IconGlyph}" Text="{StaticResource Icon.Settings}" />
+                        <TextBlock Text="Settings" />
+                    </StackPanel>
+                </Button>
             </StackPanel>
             <TextBlock Text="Timesheet" Style="{StaticResource PageTitle}" />
         </DockPanel>
