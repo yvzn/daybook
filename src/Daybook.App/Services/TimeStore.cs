@@ -40,7 +40,8 @@ public sealed class TimeStore
                     data.Running is { } r ? new RunningClock(r.Item, r.Title, r.Since, r.LastSeen) : null,
                     data.WorkHours?.Select(ParseBlock).OfType<WorkBlock>().ToList(),
                     data.Resume is { } resume ? new ResumeInfo(resume.Item, resume.Title) : null,
-                    DateTime.Now);
+                    DateTime.Now,
+                    data.TicketUrl);
             }
         }
         catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException)
@@ -76,7 +77,8 @@ public sealed class TimeStore
             _sheet.Days.OrderBy(d => d.Key).Select(d => new DayData(d.Key, d.Value.Kind, d.Value.Intended, d.Value.Pinned, d.Value.SettledUntil)).ToList(),
             running,
             _sheet.WorkHours.Select(b => $"{b.Start:HH\\:mm}-{b.End:HH\\:mm}").ToList(),
-            _sheet.Resume is { } resume ? new ResumeData(resume.Item, resume.Title) : null);
+            _sheet.Resume is { } resume ? new ResumeData(resume.Item, resume.Title) : null,
+            _sheet.TicketUrl);
         SafeFile.WriteAtomic(FilePath, JsonSerializer.Serialize(data, JsonOptions));
     }
 
@@ -87,7 +89,7 @@ public sealed class TimeStore
             : null;
 
     private sealed record TimeData(List<EntryData>? Entries, List<DayData>? Days, RunningData? Running,
-        List<string>? WorkHours = null, ResumeData? Resume = null);
+        List<string>? WorkHours = null, ResumeData? Resume = null, string? TicketUrl = null);
 
     private sealed record ResumeData(string? Item, string Title);
 

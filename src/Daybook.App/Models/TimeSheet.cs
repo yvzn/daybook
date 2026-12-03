@@ -48,6 +48,7 @@ public sealed class TimeSheet
     private readonly Dictionary<DateOnly, DayState> _days = [];
     private List<WorkBlock> _workHours = [.. DefaultWorkHours];
     private ResumeInfo? _resume;
+    private string? _ticketUrl;
 
     public List<TimeEntry> Entries { get; } = [];
 
@@ -63,6 +64,39 @@ public sealed class TimeSheet
             _resume = value;
             OnChanged();
         }
+    }
+
+    /// <summary>
+    /// Link to a ticket in the bug tracker, with {0} where the id goes (e.g. https://jira.example.com/browse/{0}).
+    /// Null when not set: ticket ids are plain text then.
+    /// </summary>
+    public string? TicketUrl
+    {
+        get => _ticketUrl;
+        set
+        {
+            value = string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+            if (_ticketUrl == value) return;
+            _ticketUrl = value;
+            OnChanged();
+        }
+    }
+
+    /// <summary>
+    /// The address of one ticket, or null when there is no link set or it doesn't make a web address.
+    /// "{0}", "{s}" or "%s" mark where the id goes; with none of them, the id goes at the end.
+    /// </summary>
+    public static Uri? TicketLink(string? template, string id)
+    {
+        if (string.IsNullOrWhiteSpace(template)) return null;
+        var escaped = Uri.EscapeDataString(id);
+        string[] marks = ["{0}", "{s}", "%s"];
+        var text = marks.Any(m => template.Contains(m, StringComparison.OrdinalIgnoreCase))
+            ? marks.Aggregate(template, (t, m) => t.Replace(m, escaped, StringComparison.OrdinalIgnoreCase))
+            : template + escaped;
+        return Uri.TryCreate(text.Trim(), UriKind.Absolute, out var uri) && (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp)
+            ? uri
+            : null;
     }
 
     public void SetWorkHours(IEnumerable<WorkBlock> blocks)
@@ -285,6 +319,20 @@ public sealed class TimeSheet
             .ToList();
     }
 
+    /// <summary>
+    /// Task titles tracked on an item lately, without the "#id", most recent first, each once:
+    /// tells what is behind a bare ticket number.
+    /// </summary>
+    public IReadOnlyList<string> RecentTitles(string item, DateTime now, int max = 5) =>
+        AllEntries(now)
+            .Where(e => e.Item == item)
+            .OrderByDescending(e => e.End)
+            .Select(e => ItemIds.Strip(e.Title))
+            .Where(t => t.Length > 0)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Take(max)
+            .ToList();
+
     /// <summary>Tenths per item: typed by hand if the day is pinned, otherwise tracked time split to the day's target.</summary>
     public Dictionary<string, int> Reported(DateOnly day, DateTime now)
     {
@@ -316,8 +364,9 @@ public sealed class TimeSheet
 
     /// <summary>Loading from disk. A clock still running means the app did not exit cleanly: it ends when last seen.</summary>
     public void Restore(IEnumerable<TimeEntry> entries, IEnumerable<(DateOnly Day, DayState State)> days, RunningClock? running,
-        IReadOnlyList<WorkBlock>? workHours, ResumeInfo? resume, DateTime now)
+        IReadOnlyList<WorkBlock>? workHours, ResumeInfo? resume, DateTime now, string? ticketUrl = null)
     {
+        _ticketUrl = string.IsNullOrWhiteSpace(ticketUrl) ? null : ticketUrl.Trim();
         Entries.AddRange(entries);
         foreach (var (day, state) in days) _days[day] = state;
         if (workHours is { Count: > 0 }) _workHours = [.. workHours.OrderBy(b => b.Start)];

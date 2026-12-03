@@ -67,6 +67,8 @@ Five tabs:
 - Click a number to change it, hover a cell and click **−** / **+**, or press **↑** / **↓** in it: steps of 0.1,
   saved at once. The day then keeps your numbers instead of following tracked time; **↺ Reset**
   goes back. A day that doesn't add up turns amber: fix it, or click **OK as is** to say it's on purpose.
+- Hover a ticket id to see the tasks tracked on it lately. Set **Ticket link** at the top to your bug tracker's
+  address with `{0}` for the id (e.g. `https://jira.example.com/browse/{0}`): ticket ids then open their ticket.
 - **+ Add item** adds a row for an item you forgot to track, to type its tenths in.
 - **Copy** puts the week on the clipboard: one row per item, one column per day, tab-separated, numbers in your
   Windows format (`0,3` in French). **No ticket** stands out until those tasks get a `#12345`.
@@ -152,7 +154,7 @@ Everything is saved automatically under `%AppData%\Daybook\`:
 
 - `team.json`: team, meeting length and "off until" dates.
 - `tasks.json`: your tasks, and the date of the last morning check-up.
-- `time.json`: tracked time, work hours, and the day types and numbers typed in the timesheet.
+- `time.json`: tracked time, work hours, ticket link, and the day types and numbers typed in the timesheet.
 
 Delete a file to start that part over.
 The standup itself (who has spoken, timings, "away today") lives in memory only and starts fresh on each launch.

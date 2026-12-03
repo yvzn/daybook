@@ -97,6 +97,15 @@
                          ToolTip="When the clock runs by itself, Mon–Fri. E.g. 9-12, 14-18. Press Enter ↵ to save"
                          KeyDown="Cell_KeyDown" LostKeyboardFocus="Cell_LostKeyboardFocus" />
             </StackPanel>
+            <!-- Bug tracker link: empty, reads "+ Ticket link"; set, ticket ids open their ticket -->
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,24,0">
+                <TextBlock Text="Ticket link" FontSize="14" VerticalAlignment="Center" Margin="0,0,8,0"
+                           Foreground="{StaticResource TextSecondaryBrush}" />
+                <TextBox Style="{StaticResource AddLine}" Tag="+ Add" MinWidth="60" MaxWidth="320"
+                         Text="{Binding TicketUrlText, UpdateSourceTrigger=Explicit}"
+                         ToolTip="Opens a ticket when you click its id. {0} is the id, e.g. https://jira.example.com/browse/{0}. Press Enter ↵ to save"
+                         KeyDown="Cell_KeyDown" LostKeyboardFocus="Cell_LostKeyboardFocus" />
+            </StackPanel>
             <TextBlock Text="Timesheet" Style="{StaticResource PageTitle}" />
         </DockPanel>
 
@@ -163,7 +172,14 @@
                                                     <ColumnDefinition Width="420" />
                                                     <ColumnDefinition Width="64" />
                                                 </Grid.ColumnDefinitions>
+                                                <!-- Ticket link set: the id opens the ticket -->
+                                                <Button Style="{StaticResource LinkButton}" Command="{Binding OpenCommand}" ToolTip="{Binding ToolTip}"
+                                                        HorizontalAlignment="Left" Padding="2,0" Margin="0,0,8,0"
+                                                        Visibility="{Binding HasLink, Converter={StaticResource BoolToVisibility}}">
+                                                    <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" />
+                                                </Button>
                                                 <TextBlock Text="{Binding Label}" ToolTip="{Binding ToolTip}" FontSize="14"
+                                                           Visibility="{Binding HasLink, Converter={StaticResource BoolToVisibility}, ConverterParameter=Invert}"
                                                            VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="2,0,8,0">
                                                     <TextBlock.Style>
                                                         <Style TargetType="TextBlock">

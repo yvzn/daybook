@@ -44,6 +44,41 @@ public partial class TimesheetViewModel(TimeSheet sheet, ToastViewModel toast) :
         }
     }
 
+    /// <summary>Bug tracker link with {0} for the ticket id: ticket ids in the sheet open it when set. Empty to stop.</summary>
+    public string TicketUrlText
+    {
+        get => sheet.TicketUrl ?? "";
+        set
+        {
+            var before = sheet.TicketUrl;
+            var text = string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+            if (text is not null && TimeSheet.TicketLink(text, "123") is null)
+            {
+                toast.Show("Use a web address, e.g. https://jira.example.com/browse/{0}");
+            }
+            else if (text != before)
+            {
+                sheet.TicketUrl = text;
+                Refresh();
+                toast.Show(text is null ? "Ticket ids are plain text again" : "Click a ticket id to open it",
+                    () => { sheet.TicketUrl = before; OnPropertyChanged(nameof(TicketUrlText)); Refresh(); });
+            }
+            OnPropertyChanged(nameof(TicketUrlText));
+        }
+    }
+
+    internal void OpenTicket(Uri link)
+    {
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(link.AbsoluteUri) { UseShellExecute = true });
+        }
+        catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            toast.Show("Couldn't open the browser");
+        }
+    }
+
     internal static string FormatHours(IEnumerable<WorkBlock> blocks) =>
         string.Join(", ", blocks.Select(b => $"{b.Start:H:mm}–{b.End:H:mm}"));
 
@@ -223,8 +258,12 @@ public sealed partial class WeekViewModel : ObservableObject
             .ThenBy(k => k, StringComparer.OrdinalIgnoreCase);
 
         Rows = [.. keys.Select(key => new ItemRowViewModel(
+            owner,
             key,
-            key == TimeSheet.NoItem ? string.Join("\n", sheet.TitlesFor(key, dates[0], dates[^1], now)) : null,
+            key == TimeSheet.NoItem ? sheet.TitlesFor(key, dates[0], dates[^1], now)
+            : key == TimeSheet.MeetingItem ? []
+            : sheet.RecentTitles(key, now),
+            key is TimeSheet.NoItem or TimeSheet.MeetingItem ? null : TimeSheet.TicketLink(sheet.TicketUrl, key),
             [.. dates.Select((d, i) => new CellViewModel(owner, d, key,
                 reported[i].GetValueOrDefault(key), tracked[i].GetValueOrDefault(key), d > WorkDays.Today))]))];
     }
@@ -298,16 +337,40 @@ public sealed partial class DayColumnViewModel : ObservableObject
     private void Reset() => _owner.Reset(Date);
 }
 
-public sealed class ItemRowViewModel(string key, string? titles, IReadOnlyList<CellViewModel> cells)
+public sealed partial class ItemRowViewModel(TimesheetViewModel owner, string key, IReadOnlyList<string> titles, Uri? link,
+    IReadOnlyList<CellViewModel> cells)
 {
     public string Key => key;
     public bool IsNoId => key == TimeSheet.NoItem;
     public bool IsMeeting => key == TimeSheet.MeetingItem;
     public string Label => IsNoId ? "No ticket" : key;
-    public string ToolTip => IsNoId ? $"Add the ticket (#12345) to these tasks' titles:\n{titles}" : key;
+
+    /// <summary>Set when a ticket link is configured: the id reads as a link and opens the ticket.</summary>
+    public bool HasLink => link is not null;
+
+    /// <summary>What the bare number is about: the tasks tracked on it lately.</summary>
+    public string ToolTip
+    {
+        get
+        {
+            if (IsNoId) return $"Add the ticket (#12345) to these tasks' titles:\n{string.Join("\n", titles)}";
+            if (IsMeeting) return key;
+            var lines = new List<string> { $"#{key}" };
+            lines.AddRange(titles.Select(t => $"• {t}"));
+            if (link is not null) lines.Add($"Click to open {link.Host}");
+            return string.Join("\n", lines);
+        }
+    }
+
     public IReadOnlyList<CellViewModel> Cells => cells;
     public bool HasTime => cells.Any(c => c.Tenths > 0);
     public string WeekText => HasTime ? TimesheetViewModel.FormatTenths(cells.Sum(c => c.Tenths)) : "";
+
+    [RelayCommand]
+    private void Open()
+    {
+        if (link is not null) owner.OpenTicket(link);
+    }
 }
 
 /// <summary>One item on one day. Text is the reported tenths; typing in it, − / + or ↑ / ↓ pin the day.</summary>
