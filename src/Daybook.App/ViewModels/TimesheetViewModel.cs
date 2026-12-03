@@ -312,19 +312,21 @@ public sealed partial class ItemRowViewModel(TimesheetViewModel owner, string ke
     /// <summary>Set when a ticket link is configured: the id reads as a link and opens the ticket.</summary>
     public bool HasLink => link is not null;
 
-    /// <summary>What the bare number is about: the tasks tracked on it lately.</summary>
-    public string ToolTip
-    {
-        get
-        {
-            if (IsNoId) return $"Add the ticket (#12345) to these tasks' titles:\n{string.Join("\n", titles)}";
-            if (IsMeeting) return key;
-            var lines = new List<string> { $"#{key}" };
-            lines.AddRange(titles.Select(t => $"• {t}"));
-            lines.Add(link is not null ? $"Click to open {link.Host}" : "Set a ticket link in ⚙ Settings to open tickets from here");
-            return string.Join("\n", lines);
-        }
-    }
+    /// <summary>
+    /// What the bare number is about: the tasks tracked on it lately, newest first. Shown faint next to the id
+    /// while the row is hovered, where the eye already is (a tooltip lands under the cursor).
+    /// </summary>
+    public string Preview => string.Join(" · ", titles);
+
+    /// <summary>The same titles in full, one per line: shown only when <see cref="Preview"/> is cut short.</summary>
+    public string PreviewToolTip => string.Join("\n", titles);
+
+    /// <summary>What clicking does, or how to make it do something. The titles are in <see cref="Preview"/>.</summary>
+    public string? ToolTip =>
+        IsNoId ? "Add the ticket (#12345) to these tasks' titles"
+        : IsMeeting ? null
+        : link is not null ? $"Open #{key} on {link.Host}"
+        : "Set a ticket link in ⚙ Settings to open tickets from here";
 
     public IReadOnlyList<CellViewModel> Cells => cells;
     public bool HasTime => cells.Any(c => c.Tenths > 0);

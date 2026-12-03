@@ -167,29 +167,47 @@
                                                     <ColumnDefinition Width="420" />
                                                     <ColumnDefinition Width="64" />
                                                 </Grid.ColumnDefinitions>
-                                                <!-- Ticket link set: the id opens the ticket -->
-                                                <Button Style="{StaticResource LinkButton}" Command="{Binding OpenCommand}" ToolTip="{Binding ToolTip}"
-                                                        HorizontalAlignment="Left" Padding="2,0" Margin="0,0,8,0"
-                                                        Visibility="{Binding HasLink, Converter={StaticResource BoolToVisibility}}">
-                                                    <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" />
-                                                </Button>
-                                                <TextBlock Text="{Binding Label}" ToolTip="{Binding ToolTip}" FontSize="14"
-                                                           Visibility="{Binding HasLink, Converter={StaticResource BoolToVisibility}, ConverterParameter=Invert}"
-                                                           VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="2,0,8,0">
-                                                    <TextBlock.Style>
-                                                        <Style TargetType="TextBlock">
-                                                            <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
-                                                            <Style.Triggers>
-                                                                <DataTrigger Binding="{Binding IsMeeting}" Value="True">
-                                                                    <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
-                                                                </DataTrigger>
-                                                                <DataTrigger Binding="{Binding IsNoId}" Value="True">
-                                                                    <Setter Property="Foreground" Value="{StaticResource WarnBrush}" />
-                                                                </DataTrigger>
-                                                            </Style.Triggers>
-                                                        </Style>
-                                                    </TextBlock.Style>
-                                                </TextBlock>
+                                                <!-- Id, then on hover a faint line of what it's about: recent task titles -->
+                                                <Grid x:Name="LabelCell" Background="Transparent">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="Auto" />
+                                                        <ColumnDefinition Width="*" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <!-- Ticket link set: the id opens the ticket -->
+                                                    <Button Style="{StaticResource LinkButton}" Command="{Binding OpenCommand}" ToolTip="{Binding ToolTip}"
+                                                            HorizontalAlignment="Left" Padding="2,0" Margin="0,0,8,0"
+                                                            Visibility="{Binding HasLink, Converter={StaticResource BoolToVisibility}}">
+                                                        <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" />
+                                                    </Button>
+                                                    <TextBlock Text="{Binding Label}" ToolTip="{Binding ToolTip}" FontSize="14"
+                                                               Visibility="{Binding HasLink, Converter={StaticResource BoolToVisibility}, ConverterParameter=Invert}"
+                                                               VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="2,0,8,0">
+                                                        <TextBlock.Style>
+                                                            <Style TargetType="TextBlock">
+                                                                <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding IsMeeting}" Value="True">
+                                                                        <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+                                                                    </DataTrigger>
+                                                                    <DataTrigger Binding="{Binding IsNoId}" Value="True">
+                                                                        <Setter Property="Foreground" Value="{StaticResource WarnBrush}" />
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </TextBlock.Style>
+                                                    </TextBlock>
+                                                    <!-- A canvas asks for no room: the titles fill what's left of the column and
+                                                         trim, instead of widening the table (it sits in a scroll viewer) -->
+                                                    <Canvas x:Name="PreviewHost" Grid.Column="1" ClipToBounds="True">
+                                                        <Border Width="{Binding ActualWidth, ElementName=PreviewHost}"
+                                                                Height="{Binding ActualHeight, ElementName=PreviewHost}">
+                                                            <TextBlock x:Name="Preview" Text="{Binding Preview}" FontSize="13"
+                                                                       Foreground="{StaticResource TextTertiaryBrush}" VerticalAlignment="Center"
+                                                                       TextTrimming="CharacterEllipsis" Margin="0,0,8,0" Visibility="Hidden"
+                                                                       ToolTip="{Binding PreviewToolTip}" ToolTipOpening="Preview_ToolTipOpening" />
+                                                        </Border>
+                                                    </Canvas>
+                                                </Grid>
                                                 <ItemsControl Grid.Column="1" ItemsSource="{Binding Cells}" ItemsPanel="{StaticResource FiveColumns}">
                                                     <ItemsControl.ItemTemplate>
                                                         <DataTemplate>
@@ -226,6 +244,11 @@
                                                            VerticalAlignment="Center" Foreground="{StaticResource TextSecondaryBrush}" />
                                             </Grid>
                                         </Border>
+                                        <DataTemplate.Triggers>
+                                            <Trigger SourceName="LabelCell" Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="Preview" Property="Visibility" Value="Visible" />
+                                            </Trigger>
+                                        </DataTemplate.Triggers>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>

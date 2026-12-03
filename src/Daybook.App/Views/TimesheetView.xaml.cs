@@ -64,6 +64,16 @@ public partial class TimesheetView : UserControl
         ((TextBox)sender).GetBindingExpression(TextBox.TextProperty)!.UpdateSource();
     }
 
+    // Titles next to an id: the full list only when they don't fit, otherwise it would say the same thing again.
+    private void Preview_ToolTipOpening(object sender, ToolTipEventArgs e)
+    {
+        var block = (TextBlock)sender;
+        var full = new FormattedText(block.Text, System.Globalization.CultureInfo.CurrentCulture, block.FlowDirection,
+            new Typeface(block.FontFamily, block.FontStyle, block.FontWeight, block.FontStretch), block.FontSize,
+            block.Foreground, VisualTreeHelper.GetDpi(block).PixelsPerDip);
+        if (full.WidthIncludingTrailingWhitespace <= block.ActualWidth) e.Handled = true;
+    }
+
     private void AddItem_KeyDown(object sender, KeyEventArgs e)
     {
         if (e.Key != Key.Enter) return;
