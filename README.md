@@ -130,8 +130,8 @@ Five tabs:
 ## Requirements
 
 - Windows 10 or 11
-- To run: [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0)
-- To build: [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)
+- To run: [.NET 11 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/11.0)
+- To build: [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0)
 
 ## Getting started
 
@@ -141,7 +141,7 @@ Run from source:
 dotnet run --project src/Daybook.App
 ```
 
-Publish a single-file exe (needs the .NET 10 Desktop Runtime on the target machine):
+Publish a single-file exe (needs the .NET 11 Desktop Runtime on the target machine):
 
 ```bash
 dotnet publish src/Daybook.App -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -o publish
