@@ -363,6 +363,10 @@ public sealed partial class CellViewModel(TimesheetViewModel owner, DateOnly day
 
     /// <summary>Tracked, but too little to earn a tenth.</summary>
     public string Hint => tenths == 0 && tracked > TimeSpan.Zero ? "<0.1" : "";
+    public bool IsHint => Hint.Length > 0;
+
+    /// <summary>What the cell shows until it is hovered or focused: the number, or the hint.</summary>
+    public string RestingText => IsHint ? Hint : Text;
 
     public string? ToolTip => tracked > TimeSpan.Zero ? $"Tracked {TimeSheet.Format(tracked)}" : null;
 

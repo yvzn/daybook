@@ -40,12 +40,9 @@ public partial class TimesheetView : UserControl
 
     private void FocusCell(DateOnly day, string key)
     {
-        var box = Descendants(this).OfType<TextBox>()
-            .FirstOrDefault(b => b.DataContext is CellViewModel c && c.Day == day && c.Key == key);
         _stepped = null;
-        if (box is null) return;
-        box.Focus();
-        box.SelectAll();
+        Descendants(this).OfType<TimesheetCell>()
+            .FirstOrDefault(b => b.DataContext is CellViewModel c && c.Day == day && c.Key == key)?.Edit();
     }
 
     private static IEnumerable<DependencyObject> Descendants(DependencyObject parent)

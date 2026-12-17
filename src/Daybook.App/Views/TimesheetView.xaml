@@ -4,6 +4,7 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:vm="clr-namespace:Daybook.App.ViewModels"
+             xmlns:views="clr-namespace:Daybook.App.Views"
              mc:Ignorable="d" d:DataContext="{d:DesignInstance vm:TimesheetViewModel}">
     <UserControl.Resources>
         <!-- A tenth: plain text until clicked. Faded "<0.1" when tracked but too little to show -->
@@ -25,7 +26,7 @@
                                 <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}" Focusable="False"
                                               HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Hidden" />
                                 <TextBlock x:Name="Hint" Text="{TemplateBinding Tag}" Margin="{TemplateBinding Padding}"
-                                           HorizontalAlignment="Center" VerticalAlignment="Top"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center"
                                            FontSize="{TemplateBinding FontSize}" FontFamily="{TemplateBinding FontFamily}"
                                            Foreground="{StaticResource TextTertiaryBrush}" IsHitTestVisible="False" Visibility="Collapsed" />
                             </Grid>
@@ -74,6 +75,57 @@
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
+        </Style>
+
+        <!-- A cell at rest: text only, there are many. Same box as CellBox, so the number doesn't move when the cell goes
+             live: change both together. 8 = its padding of 4, twice (WPF also applies it inside the text box); 9.5 = 8 + underline -->
+        <ControlTemplate x:Key="RestingCell" TargetType="views:TimesheetCell">
+            <Border Background="Transparent" Padding="0,8,0,9.5">
+                <TextBlock x:Name="Number" Text="{Binding RestingText}" FontSize="14" HorizontalAlignment="Center" VerticalAlignment="Top"
+                           Foreground="{StaticResource TextPrimaryBrush}" />
+            </Border>
+            <ControlTemplate.Triggers>
+                <DataTrigger Binding="{Binding IsHint}" Value="True">
+                    <Setter TargetName="Number" Property="Foreground" Value="{StaticResource TextTertiaryBrush}" />
+                </DataTrigger>
+            </ControlTemplate.Triggers>
+        </ControlTemplate>
+
+        <!-- Hovered or focused. − value +: steps of 0.1. Buttons on hover; ↑ / ↓ do the same from the keyboard -->
+        <ControlTemplate x:Key="LiveCell" TargetType="views:TimesheetCell">
+            <Grid Background="Transparent">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <Button x:Name="Minus" Style="{StaticResource StepButton}" Content="−"
+                        Command="{Binding DecreaseCommand}" ToolTip="0.1 less" />
+                <TextBox x:Name="PART_Box" Grid.Column="1" Style="{StaticResource CellBox}" Margin="0" Tag="{Binding Hint}"
+                         Text="{Binding Text, UpdateSourceTrigger=Explicit}" ToolTip="{Binding ToolTip}"
+                         PreviewKeyDown="Cell_PreviewKeyDown"
+                         KeyDown="Cell_KeyDown" LostKeyboardFocus="Cell_LostKeyboardFocus" />
+                <Button x:Name="Plus" Grid.Column="2" Style="{StaticResource StepButton}" Content="+"
+                        Command="{Binding IncreaseCommand}" ToolTip="0.1 more" />
+            </Grid>
+            <ControlTemplate.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter TargetName="Minus" Property="Opacity" Value="1" />
+                    <Setter TargetName="Plus" Property="Opacity" Value="1" />
+                </Trigger>
+            </ControlTemplate.Triggers>
+        </ControlTemplate>
+
+        <Style x:Key="Cell" TargetType="views:TimesheetCell">
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Template" Value="{StaticResource RestingCell}" />
+            <Style.Triggers>
+                <!-- The text box is the tab stop then; with both, Shift+Tab would never leave the cell -->
+                <Trigger Property="IsLive" Value="True">
+                    <Setter Property="IsTabStop" Value="False" />
+                    <Setter Property="Template" Value="{StaticResource LiveCell}" />
+                </Trigger>
+            </Style.Triggers>
         </Style>
 
         <ItemsPanelTemplate x:Key="FiveColumns">
@@ -211,32 +263,7 @@
                                                 <ItemsControl Grid.Column="1" ItemsSource="{Binding Cells}" ItemsPanel="{StaticResource FiveColumns}">
                                                     <ItemsControl.ItemTemplate>
                                                         <DataTemplate>
-                                                            <!-- − value +: steps of 0.1. Buttons on hover; ↑ / ↓ do the same from the keyboard -->
-                                                            <Grid x:Name="Cell" Background="Transparent" IsEnabled="{Binding IsEditable}">
-                                                                <Grid.ColumnDefinitions>
-                                                                    <ColumnDefinition Width="Auto" />
-                                                                    <ColumnDefinition Width="*" />
-                                                                    <ColumnDefinition Width="Auto" />
-                                                                </Grid.ColumnDefinitions>
-                                                                <Button x:Name="Minus" Style="{StaticResource StepButton}" Content="−"
-                                                                        Command="{Binding DecreaseCommand}" ToolTip="0.1 less" />
-                                                                <TextBox Grid.Column="1" Style="{StaticResource CellBox}" Margin="0" Tag="{Binding Hint}"
-                                                                         Text="{Binding Text, UpdateSourceTrigger=Explicit}" ToolTip="{Binding ToolTip}"
-                                                                         PreviewKeyDown="Cell_PreviewKeyDown"
-                                                                         KeyDown="Cell_KeyDown" LostKeyboardFocus="Cell_LostKeyboardFocus" />
-                                                                <Button x:Name="Plus" Grid.Column="2" Style="{StaticResource StepButton}" Content="+"
-                                                                        Command="{Binding IncreaseCommand}" ToolTip="0.1 more" />
-                                                            </Grid>
-                                                            <DataTemplate.Triggers>
-                                                                <Trigger SourceName="Cell" Property="IsMouseOver" Value="True">
-                                                                    <Setter TargetName="Minus" Property="Opacity" Value="1" />
-                                                                    <Setter TargetName="Plus" Property="Opacity" Value="1" />
-                                                                </Trigger>
-                                                                <Trigger SourceName="Cell" Property="IsEnabled" Value="False">
-                                                                    <Setter TargetName="Minus" Property="Visibility" Value="Hidden" />
-                                                                    <Setter TargetName="Plus" Property="Visibility" Value="Hidden" />
-                                                                </Trigger>
-                                                            </DataTemplate.Triggers>
+                                                            <views:TimesheetCell Style="{StaticResource Cell}" IsEnabled="{Binding IsEditable}" />
                                                         </DataTemplate>
                                                     </ItemsControl.ItemTemplate>
                                                 </ItemsControl>
