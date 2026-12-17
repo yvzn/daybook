@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
@@ -38,11 +39,30 @@ public partial class TimesheetView : UserControl
 
     private TextBox? _stepped;
 
+    // The cell with the caret. Its view model is kept too: the box has lost it once the grid is rebuilt.
+    private (TextBox Box, CellViewModel Cell)? _editing;
+
     private void FocusCell(DateOnly day, string key)
     {
         _stepped = null;
-        Descendants(this).OfType<TimesheetCell>()
-            .FirstOrDefault(b => b.DataContext is CellViewModel c && c.Day == day && c.Key == key)?.Edit();
+        FindCell(day, key)?.Edit();
+    }
+
+    private TimesheetCell? FindCell(DateOnly day, string key) => Descendants(this).OfType<TimesheetCell>()
+        .FirstOrDefault(b => b.DataContext is CellViewModel c && c.Day == day && c.Key == key);
+
+    // Saving a cell rebuilds the grid just after the focus moved on to the next one (Tab, or a click): keep it there,
+    // with what was typed in the meantime. After ↑ / ↓, FocusCell does it.
+    private void Weeks_TargetUpdated(object sender, DataTransferEventArgs e)
+    {
+        if (_stepped is not null || _editing is not var (old, cell)) return;
+        _editing = null; // the old box goes away unsaved, its text moves to the new one
+
+        var (text, start, length) = (old.Text, old.SelectionStart, old.SelectionLength);
+        UpdateLayout();
+        if (FindCell(cell.Day, cell.Key)?.FocusBox() is not { } box) return;
+        if (text != cell.Text) box.Text = text;
+        box.Select(start, length);
     }
 
     private static IEnumerable<DependencyObject> Descendants(DependencyObject parent)
@@ -55,8 +75,16 @@ public partial class TimesheetView : UserControl
         }
     }
 
+    private void Cell_GotKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e)
+    {
+        var box = (TextBox)sender;
+        if (box.DataContext is CellViewModel cell) _editing = (box, cell);
+    }
+
     private void Cell_LostKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e)
     {
+        if (_editing?.Box != sender) return; // replaced by a rebuild
+        _editing = null;
         if (sender == _stepped) return;
         ((TextBox)sender).GetBindingExpression(TextBox.TextProperty)!.UpdateSource();
     }

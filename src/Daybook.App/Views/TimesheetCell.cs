@@ -29,8 +29,15 @@ public sealed class TimesheetCell : Control
     /// <summary>Puts the caret in the cell, its number selected.</summary>
     public void Edit()
     {
-        FocusBox();
-        Box?.SelectAll();
+        FocusBox()?.SelectAll();
+    }
+
+    /// <summary>Puts the focus in the cell, nothing selected. Returns its text box.</summary>
+    public TextBox? FocusBox()
+    {
+        GoLive();
+        Box?.Focus();
+        return Box;
     }
 
     protected override void OnMouseEnter(MouseEventArgs e)
@@ -64,12 +71,6 @@ public sealed class TimesheetCell : Control
     {
         base.OnLostKeyboardFocus(e);
         RestWhenDone();
-    }
-
-    private void FocusBox()
-    {
-        GoLive();
-        Box?.Focus();
     }
 
     private void GoLive()

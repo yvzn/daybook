@@ -104,7 +104,8 @@
                 <TextBox x:Name="PART_Box" Grid.Column="1" Style="{StaticResource CellBox}" Margin="0" Tag="{Binding Hint}"
                          Text="{Binding Text, UpdateSourceTrigger=Explicit}" ToolTip="{Binding ToolTip}"
                          PreviewKeyDown="Cell_PreviewKeyDown"
-                         KeyDown="Cell_KeyDown" LostKeyboardFocus="Cell_LostKeyboardFocus" />
+                         KeyDown="Cell_KeyDown"
+                         GotKeyboardFocus="Cell_GotKeyboardFocus" LostKeyboardFocus="Cell_LostKeyboardFocus" />
                 <Button x:Name="Plus" Grid.Column="2" Style="{StaticResource StepButton}" Content="+"
                         Command="{Binding IncreaseCommand}" ToolTip="0.1 more" />
             </Grid>
@@ -157,7 +158,7 @@
         </DockPanel>
 
         <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" Margin="0,12,0,0">
-            <ItemsControl ItemsSource="{Binding Weeks}">
+            <ItemsControl ItemsSource="{Binding Weeks, NotifyOnTargetUpdated=True}" Binding.TargetUpdated="Weeks_TargetUpdated">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
                         <StackPanel Margin="0,0,0,28" MinWidth="620">
