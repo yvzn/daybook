@@ -3,6 +3,24 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Daybook" Width="864" Height="600" MinWidth="480" MinHeight="400"
         Background="{StaticResource SurfacePrimaryBrush}" FontFamily="Segoe UI" WindowStartupLocation="CenterScreen">
+    <!-- Tabs by keyboard. Ctrl+1..5 use the digit-row key position, so on a French layout they are Ctrl+& é " ' ( (no Shift needed) -->
+    <Window.InputBindings>
+        <KeyBinding Key="D1" Modifiers="Control" Command="{Binding ShowTabCommand}" CommandParameter="0" />
+        <KeyBinding Key="D2" Modifiers="Control" Command="{Binding ShowTabCommand}" CommandParameter="1" />
+        <KeyBinding Key="D3" Modifiers="Control" Command="{Binding ShowTabCommand}" CommandParameter="2" />
+        <KeyBinding Key="D4" Modifiers="Control" Command="{Binding ShowTabCommand}" CommandParameter="3" />
+        <KeyBinding Key="D5" Modifiers="Control" Command="{Binding ShowTabCommand}" CommandParameter="4" />
+        <KeyBinding Key="NumPad1" Modifiers="Control" Command="{Binding ShowTabCommand}" CommandParameter="0" />
+        <KeyBinding Key="NumPad2" Modifiers="Control" Command="{Binding ShowTabCommand}" CommandParameter="1" />
+        <KeyBinding Key="NumPad3" Modifiers="Control" Command="{Binding ShowTabCommand}" CommandParameter="2" />
+        <KeyBinding Key="NumPad4" Modifiers="Control" Command="{Binding ShowTabCommand}" CommandParameter="3" />
+        <KeyBinding Key="NumPad5" Modifiers="Control" Command="{Binding ShowTabCommand}" CommandParameter="4" />
+        <KeyBinding Key="Tab" Modifiers="Control" Command="{Binding NextTabCommand}" />
+        <KeyBinding Key="Tab" Modifiers="Control+Shift" Command="{Binding PreviousTabCommand}" />
+        <KeyBinding Key="PageDown" Modifiers="Control" Command="{Binding NextTabCommand}" />
+        <KeyBinding Key="PageUp" Modifiers="Control" Command="{Binding PreviousTabCommand}" />
+    </Window.InputBindings>
+
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
@@ -18,7 +36,8 @@
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
 
-                <StackPanel Orientation="Horizontal">
+                <StackPanel x:Name="TabStrip" Orientation="Horizontal" KeyboardNavigation.DirectionalNavigation="Cycle"
+                            ButtonBase.Click="TabStrip_Click">
                     <Button Content="Today" Style="{StaticResource TabButton}"
                             Command="{Binding ShowTodayCommand}" Tag="{Binding IsTodayTab}" />
                     <Button Content="Standup" Style="{StaticResource TabButton}"
@@ -78,8 +97,8 @@
                 </Border>
 
                 <!-- Clock: what the time goes to right now, always in sight. Click to switch or stop -->
-                <Button Grid.Column="2" DataContext="{Binding Clock}" Style="{StaticResource LinkButton}"
-                        Margin="12,0,0,3" Padding="8,4" Focusable="False" Click="Clock_Click" ToolTip="{Binding ToolTip}">
+                <Button x:Name="ClockButton" Grid.Column="2" DataContext="{Binding Clock}" Style="{StaticResource LinkButton}"
+                        Margin="12,0,0,3" Padding="8,4" IsTabStop="False" Click="Clock_Click" ToolTip="{Binding ToolTip}">
                     <Grid>
                         <StackPanel Orientation="Horizontal"
                                     Visibility="{Binding IsRunning, Converter={StaticResource BoolToVisibility}}">
@@ -100,6 +119,6 @@
             </Grid>
         </Border>
 
-        <ContentControl Grid.Row="1" Content="{Binding CurrentPage}" Focusable="False" />
+        <ContentControl x:Name="PageHost" Grid.Row="1" Content="{Binding CurrentPage}" Focusable="False" />
     </Grid>
 </Window>

@@ -188,7 +188,21 @@
             <Setter Property="FontSize" Value="15" />
             <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
             <Setter Property="Cursor" Value="Hand" />
-            <Setter Property="Focusable" Value="False" />
+            <!-- Reached with F6 then Left/Right (not with Tab, so Tab stays in the page) -->
+            <Setter Property="IsTabStop" Value="False" />
+            <Setter Property="FocusVisualStyle">
+                <Setter.Value>
+                    <Style>
+                        <Setter Property="Control.Template">
+                            <Setter.Value>
+                                <ControlTemplate>
+                                    <Rectangle Stroke="{StaticResource AccentBrush}" StrokeThickness="1.5" RadiusX="4" RadiusY="4" Margin="0,2,20,2" />
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+                </Setter.Value>
+            </Setter>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">

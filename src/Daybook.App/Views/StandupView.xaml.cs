@@ -31,7 +31,9 @@ public partial class StandupView : UserControl
     // Space = Next, wherever focus is (handled before a focused button can swallow it).
     private void OnPreviewKeyDown(object sender, KeyEventArgs e)
     {
+        // Not while focus is in the tab bar (F6): there Space presses the focused tab or clock
         if (e.Key != Key.Space || OffDatePopup.IsOpen || Keyboard.FocusedElement is TextBox
+            || Keyboard.FocusedElement is Button { IsTabStop: false }
             || DataContext is not StandupViewModel vm) return;
 
         vm.NextCommand.Execute(null);

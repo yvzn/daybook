@@ -95,6 +95,20 @@ public partial class MainViewModel : ObservableObject
         if (CurrentPage is SharedEarlierViewModel leaving) leaving.Detach();
     }
 
+    /// <summary>Tab order, as in the tab bar. Keyboard: Ctrl+1..5 pick one, Ctrl+Tab / Ctrl+Shift+Tab cycle.</summary>
+    private Action[] TabShows => [ShowToday, ShowStandup, ShowRetro, ShowOneOnOne, ShowTimesheet];
+
+    private int CurrentTabIndex => IsTodayTab ? 0 : IsStandupTab ? 1 : IsRetroTab ? 2 : IsOneOnOneTab ? 3 : 4;
+
+    [RelayCommand]
+    private void ShowTab(string index) => TabShows[int.Parse(index)]();
+
+    [RelayCommand]
+    private void NextTab() => TabShows[(CurrentTabIndex + 1) % TabShows.Length]();
+
+    [RelayCommand]
+    private void PreviousTab() => TabShows[(CurrentTabIndex + TabShows.Length - 1) % TabShows.Length]();
+
     [RelayCommand]
     private void ShowRetro() => CurrentPage = Retro;
 
