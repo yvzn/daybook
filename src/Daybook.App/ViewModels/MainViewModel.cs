@@ -28,13 +28,19 @@ public partial class MainViewModel : ObservableObject
     public EditObjectivesViewModel EditObjectives { get; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsTodayTab), nameof(IsStandupTab), nameof(IsRetroTab), nameof(IsOneOnOneTab), nameof(IsTimesheetTab))]
+    [NotifyPropertyChangedFor(nameof(IsTodayTab), nameof(IsStandupTab), nameof(IsRetroTab), nameof(IsOneOnOneTab), nameof(IsTimesheetTab),
+        nameof(IsTimesheetPage), nameof(TemplatedPage))]
     private ObservableObject _currentPage;
 
     public bool IsTodayTab => CurrentPage == Today;
     public bool IsStandupTab => CurrentPage == Standup || CurrentPage == EditTeam;
     public bool IsRetroTab => CurrentPage == Retro;
     public bool IsTimesheetTab => CurrentPage == Timesheet || CurrentPage == TimesheetSettings;
+
+    /// <summary>The window keeps the timesheet page alive and shows or hides it; the other pages are built when opened.</summary>
+    public bool IsTimesheetPage => CurrentPage == Timesheet;
+    public ObservableObject? TemplatedPage => IsTimesheetPage ? null : CurrentPage;
+
     public bool IsOneOnOneTab => CurrentPage == OneOnOne || CurrentPage == EditObjectives || CurrentPage is SharedEarlierViewModel;
 
     public MainViewModel(Team team, TaskList tasks, RetroList retro, OneOnOneBook oneOnOne, TimeSheet time, IShell shell)

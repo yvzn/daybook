@@ -84,9 +84,6 @@
         <DataTemplate DataType="{x:Type vm:EditObjectivesViewModel}">
             <views:EditObjectivesView />
         </DataTemplate>
-        <DataTemplate DataType="{x:Type vm:TimesheetViewModel}">
-            <views:TimesheetView />
-        </DataTemplate>
         <DataTemplate DataType="{x:Type vm:TimesheetSettingsViewModel}">
             <views:TimesheetSettingsView />
         </DataTemplate>

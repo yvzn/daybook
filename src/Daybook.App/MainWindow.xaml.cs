@@ -3,6 +3,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Threading;
 using Daybook.App.Models;
 using Daybook.App.ViewModels;
 
@@ -15,6 +16,8 @@ public partial class MainWindow : Window
         InitializeComponent();
         Activated += (_, _) => (DataContext as MainViewModel)?.OnWindowActivated();
         PreviewKeyDown += Window_PreviewKeyDown;
+        // Once the window is up and idle: the Timesheet tab then opens at once the first time too.
+        Loaded += (_, _) => Dispatcher.BeginInvoke(() => (DataContext as MainViewModel)?.Timesheet.Refresh(), DispatcherPriority.ApplicationIdle);
     }
 
     // F6 / Shift+F6: tab list -> time tracking (clock) -> page content, and back. Left/Right then move between tabs.

@@ -26,18 +26,10 @@ public sealed class TimesheetCell : Control
 
     private TextBox? Box => Template?.FindName(BoxPart, this) as TextBox;
 
-    /// <summary>Puts the caret in the cell, its number selected.</summary>
-    public void Edit()
-    {
-        FocusBox()?.SelectAll();
-    }
-
-    /// <summary>Puts the focus in the cell, nothing selected. Returns its text box.</summary>
-    public TextBox? FocusBox()
+    private void FocusBox()
     {
         GoLive();
         Box?.Focus();
-        return Box;
     }
 
     protected override void OnMouseEnter(MouseEventArgs e)
